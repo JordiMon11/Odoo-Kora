@@ -1,0 +1,133 @@
+# Odoo Kora
+
+Instalación base de **Odoo 19 Community** con **PostgreSQL 17** sobre Docker, preparada para alojar la API REST del proyecto Kora.
+
+Arranca con un solo comando, crea la base de datos automáticamente, instala el idioma español y deja lista una API REST de ejemplo con autenticación por API Key.
+
+---
+
+## Contenido
+
+- [Características](#características)
+- [Requisitos](#requisitos)
+- [Inicio rápido](#inicio-rápido)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [API REST](#api-rest)
+- [Comandos habituales](#comandos-habituales)
+- [Documentación](#documentación)
+
+---
+
+## Características
+
+| Componente | Detalle |
+|---|---|
+| Odoo | 19.0 Community (imagen oficial `odoo:19.0`) |
+| Base de datos | PostgreSQL 17 |
+| Arranque | Automático: crea la BD, instala módulos e idioma, fija la contraseña de admin |
+| Seguridad | Gestor de bases de datos desactivado, contraseñas en `.env` fuera de Git |
+| API | Módulo `kora_api` con endpoints REST y autenticación `Authorization: Bearer` |
+| Operación | Scripts de copia de seguridad, restauración, pruebas y actualización |
+
+## Requisitos
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows / macOS) o Docker Engine + Docker Compose v2 (Linux).
+- Git.
+- 4 GB de RAM libres recomendados.
+- En Windows, los scripts `.sh` se ejecutan con **Git Bash** o **WSL**.
+
+## Inicio rápido
+
+```bash
+git clone https://github.com/JordiMon11/Odoo-Kora.git
+cd Odoo-Kora
+cp .env.example .env
+```
+
+Edita `.env` y cambia las tres contraseñas (`POSTGRES_PASSWORD`, `ODOO_MASTER_PASSWORD`, `ODOO_ADMIN_PASSWORD`). Después:
+
+```bash
+docker compose up -d
+```
+
+El primer arranque tarda 1-2 minutos. Cuando termine, abre **http://localhost:8069** y entra con:
+
+- Usuario: `admin`
+- Contraseña: la que pusiste en `ODOO_ADMIN_PASSWORD`
+
+Comprueba la API:
+
+```bash
+curl http://localhost:8069/api/v1/health
+```
+
+La guía detallada paso a paso está en [docs/01-instalacion.md](docs/01-instalacion.md).
+
+## Estructura del proyecto
+
+```
+Odoo-Kora/
+├── addons/                  Módulos propios de Odoo
+│   └── kora_api/            API REST de Kora
+│       ├── controllers/     Endpoints HTTP
+│       └── tests/           Pruebas automáticas
+├── config/
+│   └── odoo.conf            Plantilla de configuración de Odoo
+├── docker/
+│   └── entrypoint.sh        Arranque e inicialización automática
+├── docs/                    Documentación
+├── scripts/                 Utilidades de operación
+├── docker-compose.yml       Definición de servicios
+└── .env.example             Variables de entorno de ejemplo
+```
+
+## API REST
+
+Todas las rutas propias cuelgan de `/api/v1`. Las protegidas requieren una API Key de Odoo:
+
+```
+Authorization: Bearer <tu_api_key>
+```
+
+| Método | Ruta | Descripción | Auth |
+|---|---|---|---|
+| GET | `/api/v1/health` | Estado del servicio | No |
+| GET | `/api/v1/me` | Usuario autenticado | Sí |
+| GET | `/api/v1/partners` | Listar contactos (`limit`, `offset`, `search`) | Sí |
+| GET | `/api/v1/partners/{id}` | Obtener contacto | Sí |
+| POST | `/api/v1/partners` | Crear contacto | Sí |
+| PUT / PATCH | `/api/v1/partners/{id}` | Modificar contacto | Sí |
+| DELETE | `/api/v1/partners/{id}` | Archivar contacto | Sí |
+
+Además, Odoo 19 ofrece de serie la API **JSON-2** (`POST /json/2/<modelo>/<método>`) para acceder a cualquier modelo.
+
+Referencia completa: [docs/03-api-rest.md](docs/03-api-rest.md).
+
+## Comandos habituales
+
+| Acción | Comando |
+|---|---|
+| Arrancar | `docker compose up -d` |
+| Parar | `docker compose down` |
+| Ver logs | `docker compose logs -f odoo` |
+| Estado | `docker compose ps` |
+| Actualizar un módulo | `./scripts/update-module.sh kora_api` |
+| Ejecutar pruebas | `./scripts/test.sh kora_api` |
+| Consola de Odoo | `./scripts/odoo-shell.sh` |
+| Copia de seguridad | `./scripts/backup.sh` |
+| Restaurar copia | `./scripts/restore.sh backups/<carpeta>` |
+
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| [01 - Instalación](docs/01-instalacion.md) | Guía paso a paso desde cero |
+| [02 - Configuración](docs/02-configuracion.md) | Variables de entorno y `odoo.conf` |
+| [03 - API REST](docs/03-api-rest.md) | Autenticación, endpoints y ejemplos |
+| [04 - Migración de la API](docs/04-migracion-api.md) | Cómo pasar tus endpoints actuales a Odoo |
+| [05 - Operación](docs/05-operacion.md) | Copias, actualizaciones, logs y problemas comunes |
+| [06 - Producción](docs/06-produccion.md) | Despliegue en servidor con HTTPS |
+
+## Licencia
+
+El módulo `kora_api` se distribuye bajo licencia LGPL-3, igual que Odoo Community.
