@@ -1,0 +1,92 @@
+import re
+import secrets
+
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessDenied, ValidationError
+
+USERNAME_PATTERN = re.compile(r"^[a-zA-Z0-9_]{3,20}$")
+PASSWORD_PATTERN = re.compile(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{6,}$")
+
+
+class ResUsers(models.Model):
+    _inherit = "res.users"
+
+    kora_username = fields.Char("Usuario Kora", copy=False, index=True)
+    kora_role = fields.Selection(
+        [("user", "Usuario"), ("admin", "Administrador")],
+        string="Rol Kora",
+        default="user",
+    )
+    kora_photo_url = fields.Char("Foto Kora")
+    kora_customer = fields.Boolean("Cliente Kora", help="Usuario creado desde la tienda Kora.")
+
+    _kora_username_unique = models.Constraint(
+        "UNIQUE(kora_username)",
+        "El nombre de usuario ya está en uso.",
+    )
+
+    @api.constrains("kora_username")
+    def _check_kora_username(self):
+        for user in self:
+            if user.kora_username and not USERNAME_PATTERN.match(user.kora_username):
+                raise ValidationError(_("El username debe tener entre 3 y 20 caracteres: letras, números o guion bajo."))
+
+    @api.model
+    def kora_find_by_email(self, email):
+        if not email:
+            return self.browse()
+        return self.sudo().with_context(active_test=False).search([("login", "=", email.strip().lower())], limit=1)
+
+    @api.model
+    def kora_username_exists(self, username, exclude_id=None):
+        domain = [("kora_username", "=", username)]
+        if exclude_id:
+            domain.append(("id", "!=", exclude_id))
+        return bool(self.sudo().with_context(active_test=False).search_count(domain, limit=1))
+
+    @api.model
+    def kora_validate_password(self, password):
+        if not password or not PASSWORD_PATTERN.match(password):
+            raise ValidationError(_("La contraseña debe tener mínimo 6 caracteres, mayúscula, minúscula, número y símbolo."))
+
+    @api.model
+    def kora_create_customer(self, name, username, email, password=None):
+        """Crea un usuario portal para un cliente de la tienda."""
+        email = email.strip().lower()
+        return self.sudo().with_context(no_reset_password=True).create({
+            "name": name,
+            "login": email,
+            "email": email,
+            "kora_username": username,
+            "kora_role": "user",
+            "kora_customer": True,
+            "password": password or secrets.token_urlsafe(32),
+            "group_ids": [fields.Command.set([self.env.ref("base.group_portal").id])],
+        })
+
+    def kora_check_password(self, password):
+        """Devuelve True si la contraseña es la del usuario."""
+        self.ensure_one()
+        if not password:
+            return False
+        try:
+            self.with_user(self)._check_credentials(
+                {"type": "password", "password": password}, {"interactive": False}
+            )
+        except AccessDenied:
+            return False
+        return True
+
+    def _notify_security_setting_update(self, subject, content, mail_values=None, **kwargs):
+        """Los clientes de la tienda reciben el aviso con la plantilla de Kora."""
+        return super(ResUsers, self.filtered(lambda u: not u.kora_customer))._notify_security_setting_update(
+            subject, content, mail_values=mail_values, **kwargs
+        )
+
+    def kora_is_admin(self):
+        self.ensure_one()
+        return self.kora_role == "admin"
+
+    def kora_display_name(self):
+        self.ensure_one()
+        return self.name or self.kora_username or "cliente"

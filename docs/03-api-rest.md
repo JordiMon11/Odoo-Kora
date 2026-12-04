@@ -1,233 +1,269 @@
 # 03 - API REST
 
-Odoo Kora ofrece dos formas de acceder a los datos por HTTP:
+El módulo `kora_api` expone la API de la tienda Kora con **las mismas rutas y el mismo JSON que el backend Spring Boot anterior**. El frontend solo tiene que cambiar la URL base.
 
-| Opción | Ruta | Cuándo usarla |
+URL base en desarrollo: `http://localhost:8069`.
+
+| API | Ruta | Uso |
 |---|---|---|
-| **API Kora** (módulo `kora_api`) | `/api/v1/...` | Endpoints REST propios, con el contrato que espera tu aplicación |
-| **API JSON-2** (nativa de Odoo 19) | `/json/2/<modelo>/<método>` | Acceso genérico a cualquier modelo sin escribir código |
-
-Ambas usan la misma autenticación.
+| **API Kora** | `/auth`, `/users`, `/products`, `/bag`, `/orders`, `/api/...` | La que usa el frontend |
+| Utilidades | `/api/v1/health`, `/api/v1/me` | Monitorización y prueba de API Keys de Odoo |
+| JSON-2 nativa de Odoo 19 | `/json/2/<modelo>/<método>` | Integraciones internas con API Key de Odoo |
 
 ## Autenticación
 
-Cada petición protegida debe llevar una API Key de Odoo en la cabecera:
+La API Kora usa **JWT HS256** con los mismos claims que Spring:
 
+```json
+{ "sub": "ana@example.com", "id": 7, "name": "Ana", "username": "ana", "role": "USER", "iat": 1764800000, "exp": 1764886400 }
 ```
-Authorization: Bearer <api_key>
+
+- Se obtiene con `/auth/login`, `/auth/oauth-login` o `/auth/2fa/verify`.
+- Caduca a las 24 h.
+- Se envía en la cabecera `Authorization: Bearer <token>`.
+- Se firma con `KORA_JWT_SECRET` (parámetro `kora.jwt_secret`).
+- `role` es `ADMIN` si el usuario tiene **Rol Kora** = `admin` en Odoo.
+
+Niveles de acceso usados en las tablas:
+
+| Acceso | Significado |
+|---|---|
+| Público | Sin token |
+| Usuario | Token válido de cualquier cliente |
+| Admin | Token de un usuario con rol `ADMIN` |
+
+## Formato
+
+- Peticiones con cuerpo: `Content-Type: application/json` (salvo la subida de imágenes, `multipart/form-data`).
+- Fechas en ISO 8601 (`2026-12-04T13:30:22`).
+- Campos vacíos como `null`.
+- Errores, igual que Spring:
+
+```json
+{ "status": 404, "error": "Producto no encontrado", "message": "Producto no encontrado" }
 ```
 
-- La API Key se crea en Odoo: avatar > Mi perfil > pestaña Seguridad > Claves API > Add API Key.
-- La petición se ejecuta **con los permisos del usuario dueño de la clave**. Si el usuario no puede ver o modificar un registro, la API tampoco.
-- Las peticiones no crean sesión (son *stateless*).
+| Código | Cuándo |
+|---|---|
+| `400` | Datos no válidos (contraseña débil, stock insuficiente, cantidad no válida...) |
+| `401` | Sin token, token caducado o credenciales incorrectas |
+| `402` | Pedido de una bolsa sin pago completado en Stripe |
+| `403` | Ruta de admin sin rol `ADMIN`, o secreto incorrecto |
+| `404` | El recurso no existe o no es del usuario |
+| `409` | Email, nombre de usuario o código de promoción ya existentes |
+| `410` | Bolsa caducada o promoción no disponible |
+| `502` / `503` | Stripe o el correo no responden / no están configurados |
+| `500` | Error inesperado (detalle en `docker compose logs odoo`) |
 
-Sin cabecera o con una clave inválida, Odoo responde `401 Unauthorized`.
+CORS: se permite el origen `KORA_FRONTEND_URL`, con credenciales, para todos los métodos.
 
-## Formato de las respuestas
+## Autenticación y cuenta
 
-Éxito: el recurso en JSON con el código HTTP correspondiente (`200`, `201`).
+| Método | Ruta | Acceso | Cuerpo | Respuesta |
+|---|---|---|---|---|
+| POST | `/auth/check-email` | Público | `{email}` | `{nextStep: "LOGIN" \| "REGISTER"}` |
+| POST | `/auth/check-username` | Público | `{username}` | `true` / `false` (disponible) |
+| POST | `/auth/register` | Público | `{name, username, email, password}` | Usuario |
+| POST | `/auth/login` | Público | `{email, password}` | `{token}` |
+| POST | `/auth/oauth-login` | Público + `X-Kora-OAuth-Secret` | `{email, name, provider, providerId, photoUrl}` | `{token}` |
+| POST | `/auth/change-password` | Usuario | `{currentPassword, newPassword}` | vacío |
+| POST | `/auth/forgot-password` | Público | `{email}` | vacío (siempre 200) |
+| POST | `/auth/reset-password` | Público | `{token, newPassword}` | vacío |
+| POST | `/auth/2fa/send` | Público | `{email}` | `{message}` |
+| POST | `/auth/2fa/resend` | Público | `{email}` | `{message}` |
+| POST | `/auth/2fa/verify` | Público | `{email, code}` | `{token}` |
+| GET | `/users/me` | Usuario | | Usuario |
+| PUT | `/users/me` | Usuario | `{name, username, email, address, photoURL}` (todos opcionales) | Usuario |
 
-Error:
+Reglas:
+
+- Contraseña: mínimo 8 caracteres, una mayúscula, una minúscula, un número y un símbolo.
+- Nombre de usuario: 3-20 caracteres `a-z`, `0-9`, `_`.
+- Código 2FA: 6 dígitos, válido 10 minutos, un solo uso.
+- Enlace de restablecer contraseña: `KORA_FRONTEND_URL/reset-password?token=...`, válido 30 minutos, un solo uso.
+
+Usuario:
+
+```json
+{ "id": 7, "name": "Ana", "username": "ana", "email": "ana@example.com", "role": "USER", "address": "Calle 1", "photoUrl": null }
+```
+
+## Productos y reseñas
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/products?gender=&brand=` | Público | Lista de productos publicados. Filtros opcionales |
+| GET | `/products/{id}` | Público | Detalle |
+| POST | `/products` | Admin | Crear |
+| PUT | `/products/{id}` | Admin | Modificar (solo los campos enviados) |
+| DELETE | `/products/{id}` | Admin | Archivar |
+| POST | `/products/{id}/images` | Admin | Subir imágenes (`multipart/form-data`, campo `files`) |
+| DELETE | `/products/{id}/images` | Admin | Quitar imagen `{url}` |
+| PUT | `/products/{id}/images/order` | Admin | Reordenar `{images: [url, ...]}` |
+| GET | `/products/{id}/reviews` | Público | Reseñas |
+| POST | `/products/{id}/reviews` | Usuario | Crear o actualizar la reseña propia `{rating 1-5, comment}` |
+| DELETE | `/reviews/{id}` | Usuario (autor) o Admin | Borrar reseña |
+
+Producto:
 
 ```json
 {
-  "error": {
-    "code": 400,
-    "message": "El campo 'name' es obligatorio"
-  }
+  "id": 12, "name": "Zapatilla Nube", "description": "Ligera", "price": 79.95,
+  "category": "Sneakers", "brand": "Kora", "gender": "UNISEX",
+  "images": ["https://res.cloudinary.com/...", "http://localhost:8069/web/image/45/foto.jpg"],
+  "sizes": [{ "sizeId": 3, "size": "40", "stock": 5 }]
 }
 ```
 
-| Código | Significado |
+`gender`: `MEN`, `WOMEN`, `UNISEX` o `KIDS`. En `POST`/`PUT`, `sizes` es `[{size, stock}]` y sustituye las tallas existentes.
+
+## Bolsa
+
+La bolsa se identifica por un UUID. Puede ser de invitado o de usuario. Al añadir artículos **se reserva el stock**; caduca a los 30 minutos sin actividad y el stock vuelve.
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/bag/me` | Usuario | Bolsa activa del usuario (cuerpo vacío si no tiene) |
+| POST | `/bag/me` | Usuario | Bolsa activa del usuario; la crea si no existe |
+| POST | `/bag/guest` | Público | Nueva bolsa de invitado |
+| GET | `/bag/{bagId}` | Público | Bolsa por UUID |
+| POST | `/bag/items` | Público | Añadir `{bagId, productId, sizeId, quantity}` |
+| PATCH | `/bag/items/{itemId}` | Público | Cambiar cantidad `{quantity}` |
+| DELETE | `/bag/items/{itemId}` | Público | Quitar artículo. Si queda vacía, la bolsa caduca |
+
+```json
+{
+  "id": "3f1c...", "status": "ACTIVE",
+  "items": [{ "id": 4, "quantity": 2, "productId": 12, "productName": "Zapatilla Nube (40)",
+              "productPrice": 79.95, "productImage": "https://...", "sizeId": 3, "size": "40" }]
+}
+```
+
+La cantidad está limitada por el stock disponible. `status`: `ACTIVE`, `PAID`, `EXPIRED`.
+
+## Pago y pedidos
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| POST | `/checkout/create-payment-intent/{bagId}` | Público | Crea el PaymentIntent de Stripe. Devuelve `{clientSecret}` |
+| POST | `/stripe/webhook` | Stripe (firma) | Marca la bolsa como pagada y crea el pedido |
+| POST | `/orders/from-bag/{bagId}` | Usuario | Crea el pedido `{shippingAddress}` (opcional). Idempotente |
+| GET | `/orders?year=` | Usuario | Pedidos del usuario |
+| GET | `/orders/{id}` | Usuario | Pedido propio |
+
+Flujo: bolsa → `create-payment-intent` → el frontend confirma el pago con Stripe → `from-bag` (y/o webhook). Si `STRIPE_SECRET_KEY` está definida, `from-bag` verifica en Stripe que el pago está `succeeded` (si no, `402`). Llamar a `from-bag` varias veces, o que llegue también el webhook, devuelve siempre el mismo pedido.
+
+```json
+{
+  "id": 21, "date": "2026-12-04T13:30:22", "total": 159.9, "status": "PENDING", "deliveryDays": 7,
+  "items": [{ "id": 30, "productName": "Zapatilla Nube", "productImage": "https://...", "sizeName": "40",
+              "quantity": 2, "unitPrice": 79.95, "subtotal": 159.9 }],
+  "userName": "Ana", "userEmail": "ana@example.com", "userAddress": "Calle 1"
+}
+```
+
+`status`: `PENDING`, `SHIPPED`, `IN_TRANSIT`, `DELIVERED`.
+
+## Favoritos
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/wishlist` | Usuario | `[{productId, name, price, category, image, addedAt}]` |
+| POST | `/wishlist/{productId}` | Usuario | Añadir (si ya está, no duplica) |
+| DELETE | `/wishlist/{productId}` | Usuario | Quitar |
+
+## Promociones
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/api/promotions` | Admin | Lista |
+| GET | `/api/promotions/{id}` | Admin | Detalle |
+| POST | `/api/promotions` | Admin | Crear |
+| PUT | `/api/promotions/{id}` | Admin | Modificar |
+| DELETE | `/api/promotions/{id}` | Admin | Borrar |
+| PATCH | `/api/promotions/{id}/toggle` | Admin | Activar / desactivar |
+| POST | `/api/promotions/apply` | Público | Validar `{code, orderTotal}` |
+
+```json
+{
+  "id": 2, "code": "VERANO", "description": "Rebajas", "discountType": "PERCENTAGE", "discountValue": 25,
+  "minOrderAmount": 50, "maxUses": null, "currentUses": 0, "startDate": null, "endDate": null,
+  "active": true, "applicableCategory": null, "valid": true
+}
+```
+
+`discountType`: `PERCENTAGE` o `FIXED`. El código se guarda en mayúsculas y se busca sin distinguir mayúsculas. `apply` devuelve `{valid, code, description, discountType, discountValue, discount, newTotal}`.
+
+## Administración
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| POST | `/api/admin/verify` | Admin | Revalida la contraseña `{password}` → `{status: "ok"}` |
+| POST | `/api/admin/promote` | Secreto | `{secret, email}` convierte un usuario en admin. Desactivado si `KORA_ADMIN_SETUP_SECRET` está vacío |
+| GET | `/api/admin/users` | Admin | Usuarios de la tienda |
+| GET | `/api/admin/orders` | Admin | Todos los pedidos |
+| PATCH | `/api/admin/orders/{id}/status` | Admin | `{status}`. Envía correo al cliente |
+| POST | `/api/admin/bulk-images/preview` | Admin | `[{productId, urls, replace}]` → resumen sin guardar |
+| POST | `/api/admin/bulk-images` | Admin | Aplica las imágenes |
+
+## Contacto
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| POST | `/api/contact` | Público | `{name, email, subject, message}` → 201 |
+| GET | `/api/admin/reports` | Admin | Mensajes recibidos |
+| PATCH | `/api/admin/reports/{id}/status` | Admin | `{status}`: `PENDING`, `READ`, `REPLIED`, `CLOSED` |
+| POST | `/api/admin/reports/{id}/reply` | Admin | `{reply}`. Envía la respuesta por correo y marca `REPLIED` |
+| DELETE | `/api/admin/reports/{id}` | Admin | Borrar |
+
+## Correos enviados
+
+| Evento | Plantilla en Odoo |
 |---|---|
-| `400` | Datos no válidos o JSON mal formado |
-| `401` | Falta la API Key o no es válida |
-| `403` | El usuario no tiene permiso |
-| `404` | El recurso no existe |
-| `500` | Error interno (el detalle queda en los logs de Odoo) |
+| Código 2FA | Kora: código de verificación |
+| Restablecer contraseña | Kora: restablecer contraseña |
+| Contraseña cambiada | Kora: contraseña cambiada |
+| Pedido creado | Kora: confirmación de pedido |
+| Cambio de estado del pedido | Kora: estado del pedido |
+| Respuesta a un mensaje de contacto | Kora: respuesta de contacto |
 
-Las peticiones con cuerpo (`POST`, `PUT`, `PATCH`) deben enviar `Content-Type: application/json`.
+Se editan en Odoo: Ajustes > Técnico > Plantillas de correo (modo desarrollador).
 
-Los campos vacíos se devuelven como `null`.
-
-## Endpoints de la API Kora
-
-En los ejemplos, `$KEY` es tu API Key y la URL base es `http://localhost:8069`.
-
-### GET /api/v1/health
-
-Estado del servicio. No requiere autenticación. Útil para monitorización.
+## Utilidades
 
 ```bash
 curl http://localhost:8069/api/v1/health
-```
+# {"status": "ok", "odoo_version": "19.0-..."}
 
-```json
-{"status": "ok", "odoo_version": "19.0-20261123"}
-```
-
-### GET /api/v1/me
-
-Datos del usuario dueño de la API Key.
-
-```bash
-curl http://localhost:8069/api/v1/me -H "Authorization: Bearer $KEY"
-```
-
-```json
-{
-  "id": 2,
-  "name": "Administrator",
-  "login": "admin",
-  "email": null,
-  "company": {"id": 1, "name": "My Company"},
-  "lang": "es_ES",
-  "tz": null
-}
-```
-
-### GET /api/v1/partners
-
-Lista paginada de contactos.
-
-| Parámetro | Tipo | Por defecto | Descripción |
-|---|---|---|---|
-| `limit` | entero | `50` | Máximo 500 |
-| `offset` | entero | `0` | Registros a saltar |
-| `search` | texto | | Busca en nombre y email |
-
-```bash
-curl "http://localhost:8069/api/v1/partners?search=acme&limit=10" -H "Authorization: Bearer $KEY"
-```
-
-```json
-{
-  "count": 1,
-  "limit": 10,
-  "offset": 0,
-  "results": [
-    {"id": 6, "name": "ACME", "email": "a@acme.com", "phone": null, "is_company": false, "active": true}
-  ]
-}
-```
-
-### GET /api/v1/partners/{id}
-
-```bash
-curl http://localhost:8069/api/v1/partners/6 -H "Authorization: Bearer $KEY"
-```
-
-### POST /api/v1/partners
-
-Campos admitidos: `name` (obligatorio), `email`, `phone`, `is_company`.
-
-```bash
-curl -X POST http://localhost:8069/api/v1/partners \
-  -H "Authorization: Bearer $KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"name": "ACME", "email": "a@acme.com"}'
-```
-
-Responde `201` con el contacto creado.
-
-### PUT / PATCH /api/v1/partners/{id}
-
-Modifica solo los campos enviados.
-
-```bash
-curl -X PUT http://localhost:8069/api/v1/partners/6 \
-  -H "Authorization: Bearer $KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"phone": "600000000"}'
-```
-
-### DELETE /api/v1/partners/{id}
-
-Archiva el contacto (no se borra físicamente, se puede recuperar desde Odoo).
-
-```bash
-curl -X DELETE http://localhost:8069/api/v1/partners/6 -H "Authorization: Bearer $KEY"
-```
-
-```json
-{"id": 6, "archived": true}
+curl http://localhost:8069/api/v1/me -H "Authorization: Bearer <API Key de Odoo>"
 ```
 
 ## API JSON-2 nativa de Odoo
 
-Permite llamar a cualquier método público de cualquier modelo. Siempre `POST`, con los argumentos en el cuerpo JSON.
-
-Buscar y leer:
+Odoo 19 permite llamar a cualquier método de cualquier modelo con una API Key de un usuario interno:
 
 ```bash
-curl -X POST http://localhost:8069/json/2/res.partner/search_read \
-  -H "Authorization: Bearer $KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"domain": [["name", "ilike", "acme"]], "fields": ["name", "email"], "limit": 10}'
+curl -X POST http://localhost:8069/json/2/product.template/search_read \
+  -H "Authorization: Bearer <API Key>" -H "Content-Type: application/json" \
+  -d '{"domain": [["kora_published", "=", true]], "fields": ["name", "list_price"]}'
 ```
 
-Crear:
+Útil para informes o integraciones internas. El frontend no la usa.
+
+## Ejemplo completo
 
 ```bash
-curl -X POST http://localhost:8069/json/2/res.partner/create \
-  -H "Authorization: Bearer $KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"vals_list": [{"name": "Nuevo cliente"}]}'
+API=http://localhost:8069
+TOKEN=$(curl -s -X POST $API/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"ana@example.com","password":"Secreta1!"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
+
+BAG=$(curl -s -X POST $API/bag/me -H "Authorization: Bearer $TOKEN" | python3 -c "import sys,json;print(json.load(sys.stdin)['id'])")
+
+curl -s -X POST $API/bag/items -H "Content-Type: application/json" \
+  -d "{\"bagId\":\"$BAG\",\"productId\":12,\"sizeId\":3,\"quantity\":1}"
+
+curl -s -X POST $API/orders/from-bag/$BAG -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"shippingAddress":"Calle 1, Madrid"}'
 ```
 
-Modificar registros concretos (se indican con `ids`):
-
-```bash
-curl -X POST http://localhost:8069/json/2/res.partner/write \
-  -H "Authorization: Bearer $KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"ids": [6], "vals": {"phone": "611111111"}}'
-```
-
-Odoo incluye documentación interactiva de todos los modelos en **http://localhost:8069/doc**. Para verla, inicia sesión y añade a tu usuario el grupo **Technical Documentation** (Ajustes > Usuarios, con el modo desarrollador activado).
-
-## Ejemplo desde código
-
-JavaScript (Node 18+ o navegador):
-
-```js
-const BASE_URL = "http://localhost:8069";
-const API_KEY = process.env.ODOO_API_KEY;
-
-async function odoo(path, options = {}) {
-  const response = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${API_KEY}`,
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error?.message ?? response.statusText);
-  return data;
-}
-
-const partners = await odoo("/api/v1/partners?limit=10");
-const created = await odoo("/api/v1/partners", {
-  method: "POST",
-  body: JSON.stringify({ name: "ACME" }),
-});
-```
-
-Python:
-
-```python
-import os
-import requests
-
-BASE_URL = "http://localhost:8069"
-HEADERS = {"Authorization": f"Bearer {os.environ['ODOO_API_KEY']}"}
-
-partners = requests.get(f"{BASE_URL}/api/v1/partners", headers=HEADERS, params={"limit": 10}).json()
-created = requests.post(f"{BASE_URL}/api/v1/partners", headers=HEADERS, json={"name": "ACME"}).json()
-```
-
-## Llamadas desde un navegador (CORS)
-
-Si un frontend en otro dominio llama directamente a la API, el navegador exigirá cabeceras CORS. Las rutas admiten el parámetro `cors` en `@http.route`, pero lo recomendable es **no exponer la API Key en el navegador**: llama a Odoo desde tu backend o configura CORS en el proxy inverso (ver [06-produccion.md](06-produccion.md)).
+Sin `STRIPE_SECRET_KEY` (desarrollo) el pedido se crea sin pagar; con ella, hay que completar el pago antes.

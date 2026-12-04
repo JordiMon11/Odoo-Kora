@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="attribute_size" model="product.attribute">
+            <field name="name">Talla</field>
+            <field name="create_variant">always</field>
+            <field name="display_type">radio</field>
+        </record>
+
+        <record id="ir_cron_expire_bags" model="ir.cron">
+            <field name="name">Kora: caducar y limpiar bolsas</field>
+            <field name="model_id" ref="model_kora_bag"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_expire_bags()</field>
+            <field name="interval_number">10</field>
+            <field name="interval_type">minutes</field>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
+
+    <function model="res.company" name="_kora_setup_currency"/>
+</odoo>

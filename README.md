@@ -1,8 +1,8 @@
 # Odoo Kora
 
-Instalación base de **Odoo 19 Community** con **PostgreSQL 17** sobre Docker, preparada para alojar la API REST del proyecto Kora.
+Backend de la tienda **Kora** sobre **Odoo 19 Community** y **PostgreSQL 17** en Docker.
 
-Arranca con un solo comando, crea la base de datos automáticamente, instala el idioma español y deja lista una API REST de ejemplo con autenticación por API Key.
+El módulo `kora_api` sustituye al backend Spring Boot anterior con las mismas rutas y el mismo JSON: el frontend Next.js solo cambia la URL de la API. Clientes, productos, tallas y pedidos se guardan en modelos de Odoo y se gestionan desde el menú **Kora**.
 
 ---
 
@@ -26,7 +26,9 @@ Arranca con un solo comando, crea la base de datos automáticamente, instala el 
 | Base de datos | PostgreSQL 17 |
 | Arranque | Automático: crea la BD, instala módulos e idioma, fija la contraseña de admin |
 | Seguridad | Gestor de bases de datos desactivado, contraseñas en `.env` fuera de Git |
-| API | Módulo `kora_api` con endpoints REST y autenticación `Authorization: Bearer` |
+| API | Módulo `kora_api`: 58 endpoints de la tienda con JWT, compatibles con el backend Spring |
+| Pagos | Stripe (PaymentIntent y webhook firmado) |
+| Correo | Plantillas de Odoo; Mailpit como bandeja de pruebas en desarrollo |
 | Operación | Scripts de copia de seguridad, restauración, pruebas y actualización |
 
 ## Requisitos
@@ -44,7 +46,7 @@ cd Odoo-Kora
 cp .env.example .env
 ```
 
-Edita `.env` y cambia las tres contraseñas (`POSTGRES_PASSWORD`, `ODOO_MASTER_PASSWORD`, `ODOO_ADMIN_PASSWORD`). Después:
+Edita `.env` y cambia las tres contraseñas (`POSTGRES_PASSWORD`, `ODOO_MASTER_PASSWORD`, `ODOO_ADMIN_PASSWORD`), sin usar el carácter `$`. Después:
 
 ```bash
 docker compose up -d
@@ -59,7 +61,10 @@ Comprueba la API:
 
 ```bash
 curl http://localhost:8069/api/v1/health
+curl http://localhost:8069/products
 ```
+
+Los correos de desarrollo se ven en **http://localhost:8025** (Mailpit).
 
 La guía detallada paso a paso está en [docs/01-instalacion.md](docs/01-instalacion.md).
 
@@ -70,6 +75,10 @@ Odoo-Kora/
 ├── addons/                  Módulos propios de Odoo
 │   └── kora_api/            API REST de Kora
 │       ├── controllers/     Endpoints HTTP
+│       ├── models/          Datos y reglas de negocio
+│       ├── tools/           JWT y Stripe
+│       ├── data/            Tallas, tareas programadas y correos
+│       ├── views/           Menú Kora en Odoo
 │       └── tests/           Pruebas automáticas
 ├── config/
 │   └── odoo.conf            Plantilla de configuración de Odoo
@@ -83,23 +92,20 @@ Odoo-Kora/
 
 ## API REST
 
-Todas las rutas propias cuelgan de `/api/v1`. Las protegidas requieren una API Key de Odoo:
+Mismas rutas y JSON que el backend Spring. Autenticación con JWT: `Authorization: Bearer <token>` (se obtiene en `/auth/login`).
 
-```
-Authorization: Bearer <tu_api_key>
-```
-
-| Método | Ruta | Descripción | Auth |
-|---|---|---|---|
-| GET | `/api/v1/health` | Estado del servicio | No |
-| GET | `/api/v1/me` | Usuario autenticado | Sí |
-| GET | `/api/v1/partners` | Listar contactos (`limit`, `offset`, `search`) | Sí |
-| GET | `/api/v1/partners/{id}` | Obtener contacto | Sí |
-| POST | `/api/v1/partners` | Crear contacto | Sí |
-| PUT / PATCH | `/api/v1/partners/{id}` | Modificar contacto | Sí |
-| DELETE | `/api/v1/partners/{id}` | Archivar contacto | Sí |
-
-Además, Odoo 19 ofrece de serie la API **JSON-2** (`POST /json/2/<modelo>/<método>`) para acceder a cualquier modelo.
+| Grupo | Rutas |
+|---|---|
+| Autenticación | `/auth/register`, `/auth/login`, `/auth/oauth-login`, `/auth/2fa/*`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` |
+| Perfil | `GET` / `PUT /users/me` |
+| Catálogo | `/products`, `/products/{id}`, imágenes, reseñas |
+| Bolsa | `/bag/me`, `/bag/guest`, `/bag/{id}`, `/bag/items` |
+| Pago y pedidos | `/checkout/create-payment-intent/{bagId}`, `/stripe/webhook`, `/orders`, `/orders/from-bag/{bagId}` |
+| Favoritos | `/wishlist` |
+| Promociones | `/api/promotions`, `/api/promotions/apply` |
+| Administración | `/api/admin/*` |
+| Contacto | `/api/contact` |
+| Utilidades | `/api/v1/health`, `/api/v1/me` |
 
 Referencia completa: [docs/03-api-rest.md](docs/03-api-rest.md).
 
@@ -124,9 +130,10 @@ Referencia completa: [docs/03-api-rest.md](docs/03-api-rest.md).
 | [01 - Instalación](docs/01-instalacion.md) | Guía paso a paso desde cero |
 | [02 - Configuración](docs/02-configuracion.md) | Variables de entorno y `odoo.conf` |
 | [03 - API REST](docs/03-api-rest.md) | Autenticación, endpoints y ejemplos |
-| [04 - Migración de la API](docs/04-migracion-api.md) | Cómo pasar tus endpoints actuales a Odoo |
+| [04 - Migración de la API](docs/04-migracion-api.md) | Arquitectura del módulo, dónde se guarda cada dato y cómo ampliarlo |
 | [05 - Operación](docs/05-operacion.md) | Copias, actualizaciones, logs y problemas comunes |
-| [06 - Producción](docs/06-produccion.md) | Despliegue en servidor con HTTPS |
+| [06 - Producción](docs/06-produccion.md) | Despliegue en servidor con HTTPS, SMTP y Stripe |
+| [07 - Informe de migración](docs/07-informe-migracion.md) | Qué se migró desde Spring, qué se corrigió y qué falta |
 
 ## Licencia
 

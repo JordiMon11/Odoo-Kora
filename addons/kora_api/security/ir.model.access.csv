@@ -1,0 +1,14 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_kora_product_image_user,kora.product.image.user,model_kora_product_image,base.group_user,1,1,1,1
+access_kora_bag_user,kora.bag.user,model_kora_bag,base.group_user,1,0,0,0
+access_kora_bag_system,kora.bag.system,model_kora_bag,base.group_system,1,1,1,1
+access_kora_bag_line_user,kora.bag.line.user,model_kora_bag_line,base.group_user,1,0,0,0
+access_kora_bag_line_system,kora.bag.line.system,model_kora_bag_line,base.group_system,1,1,1,1
+access_kora_wishlist_user,kora.wishlist.user,model_kora_wishlist,base.group_user,1,0,0,0
+access_kora_wishlist_system,kora.wishlist.system,model_kora_wishlist,base.group_system,1,1,1,1
+access_kora_review_user,kora.review.user,model_kora_review,base.group_user,1,1,0,1
+access_kora_review_system,kora.review.system,model_kora_review,base.group_system,1,1,1,1
+access_kora_promotion_user,kora.promotion.user,model_kora_promotion,base.group_user,1,1,1,1
+access_kora_contact_report_user,kora.contact.report.user,model_kora_contact_report,base.group_user,1,1,1,1
+access_kora_two_factor_code_system,kora.two.factor.code.system,model_kora_two_factor_code,base.group_system,1,1,1,1
+access_kora_password_reset_token_system,kora.password.reset.token.system,model_kora_password_reset_token,base.group_system,1,1,1,1

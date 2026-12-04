@@ -108,9 +108,33 @@ Respuesta esperada:
 3. **Zona horaria**: en Mi perfil > Preferencias.
 4. **Aplicaciones**: en el menú Aplicaciones instala lo que necesite Kora (Ventas, Inventario, Facturación...).
 
-## Paso 9. Crear una API Key
+## Paso 9. Probar la API de la tienda
 
-Necesaria para llamar a los endpoints protegidos.
+La tienda usa tokens JWT propios, igual que el backend Spring anterior. Registra un cliente y haz login:
+
+```bash
+curl -X POST http://localhost:8069/auth/register -H "Content-Type: application/json" \
+  -d '{"name":"Ana","username":"ana","email":"ana@example.com","password":"Secreta1!"}'
+
+curl -X POST http://localhost:8069/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"ana@example.com","password":"Secreta1!"}'
+```
+
+La respuesta trae `token`. Úsalo así:
+
+```bash
+curl http://localhost:8069/users/me -H "Authorization: Bearer EL_TOKEN"
+```
+
+Los correos que envía la tienda (código 2FA, confirmación de pedido...) se ven en **http://localhost:8025** (Mailpit).
+
+Para que un usuario sea administrador de la tienda: Odoo > **Kora > Clientes** > abre el usuario > campo **Rol Kora** = `admin`.
+
+Referencia de todos los endpoints: [03-api-rest.md](03-api-rest.md).
+
+## Paso 10. Crear una API Key de Odoo (opcional)
+
+Solo para `/api/v1/me` y la API JSON-2 nativa de Odoo. La tienda no la necesita.
 
 1. Haz clic en tu avatar (arriba a la derecha) > **Mi perfil**.
 2. Pestaña **Seguridad** > sección **Claves API** > botón **Add API Key** (en español de España este botón aún no está traducido).
@@ -125,7 +149,7 @@ curl http://localhost:8069/api/v1/me -H "Authorization: Bearer TU_API_KEY"
 
 Recomendación: crea un usuario específico para la integración (por ejemplo `api@kora`) con los permisos justos, y genera la API Key desde ese usuario en lugar de usar `admin`.
 
-## Paso 10. Parar y volver a arrancar
+## Paso 11. Parar y volver a arrancar
 
 ```bash
 docker compose down     # Para todo. Los datos se conservan.
@@ -142,4 +166,5 @@ docker compose down -v
 
 - Configuración avanzada: [02-configuracion.md](02-configuracion.md)
 - Uso de la API: [03-api-rest.md](03-api-rest.md)
-- Migrar tus endpoints: [04-migracion-api.md](04-migracion-api.md)
+- Cómo se migró el backend: [04-migracion-api.md](04-migracion-api.md)
+- Informe de la migración: [07-informe-migracion.md](07-informe-migracion.md)

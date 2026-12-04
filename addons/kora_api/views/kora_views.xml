@@ -1,0 +1,371 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Productos -->
+    <record id="product_template_form_kora" model="ir.ui.view">
+        <field name="name">product.template.form.kora</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_only_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Kora" name="kora">
+                    <group>
+                        <group>
+                            <field name="kora_published"/>
+                            <field name="kora_brand"/>
+                            <field name="kora_gender"/>
+                        </group>
+                    </group>
+                    <field name="kora_image_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="url" widget="url"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="product_template_list_kora" model="ir.ui.view">
+        <field name="name">product.template.list.kora</field>
+        <field name="model">product.template</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="kora_brand"/>
+                <field name="kora_gender"/>
+                <field name="categ_id"/>
+                <field name="list_price"/>
+                <field name="kora_published"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_kora_products" model="ir.actions.act_window">
+        <field name="name">Productos</field>
+        <field name="res_model">product.template</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="product_template_list_kora"/>
+        <field name="domain">[("type", "=", "consu")]</field>
+        <field name="context">{"default_type": "consu", "default_kora_published": True}</field>
+    </record>
+
+    <record id="product_variant_stock_list_kora" model="ir.ui.view">
+        <field name="name">product.product.list.kora.stock</field>
+        <field name="model">product.product</field>
+        <field name="arch" type="xml">
+            <list editable="bottom" create="false">
+                <field name="product_tmpl_id" readonly="1"/>
+                <field name="product_template_attribute_value_ids" widget="many2many_tags" readonly="1"/>
+                <field name="kora_stock"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_kora_stock" model="ir.actions.act_window">
+        <field name="name">Stock por talla</field>
+        <field name="res_model">product.product</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="product_variant_stock_list_kora"/>
+        <field name="domain">[("product_tmpl_id.kora_published", "=", True), ("type", "=", "consu")]</field>
+    </record>
+
+    <!-- Pedidos -->
+    <record id="sale_order_form_kora" model="ir.ui.view">
+        <field name="name">sale.order.form.kora</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Kora" name="kora" invisible="not kora_user_id">
+                    <group>
+                        <group>
+                            <field name="kora_status"/>
+                            <field name="kora_delivery_days"/>
+                            <field name="kora_shipping_address"/>
+                        </group>
+                        <group>
+                            <field name="kora_user_id"/>
+                            <field name="kora_bag_id"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="sale_order_list_kora" model="ir.ui.view">
+        <field name="name">sale.order.list.kora</field>
+        <field name="model">sale.order</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="date_order"/>
+                <field name="partner_id"/>
+                <field name="kora_shipping_address"/>
+                <field name="amount_total" sum="Total"/>
+                <field name="kora_status" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_kora_orders" model="ir.actions.act_window">
+        <field name="name">Pedidos</field>
+        <field name="res_model">sale.order</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="sale_order_list_kora"/>
+        <field name="domain">[("kora_user_id", "!=", False)]</field>
+        <field name="context">{"create": False}</field>
+    </record>
+
+    <!-- Clientes -->
+    <record id="res_users_form_kora" model="ir.ui.view">
+        <field name="name">res.users.form.kora</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Kora" name="kora">
+                    <group>
+                        <field name="kora_username"/>
+                        <field name="kora_role"/>
+                        <field name="kora_photo_url" widget="url"/>
+                        <field name="kora_customer"/>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="res_users_list_kora" model="ir.ui.view">
+        <field name="name">res.users.list.kora</field>
+        <field name="model">res.users</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="kora_username"/>
+                <field name="login"/>
+                <field name="kora_role"/>
+                <field name="create_date" string="Alta"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_kora_customers" model="ir.actions.act_window">
+        <field name="name">Clientes</field>
+        <field name="res_model">res.users</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="res_users_list_kora"/>
+        <field name="domain">["|", ("kora_customer", "=", True), ("kora_role", "=", "admin")]</field>
+        <field name="context">{"create": False}</field>
+    </record>
+
+    <!-- Bolsas -->
+    <record id="kora_bag_list" model="ir.ui.view">
+        <field name="name">kora.bag.list</field>
+        <field name="model">kora.bag</field>
+        <field name="arch" type="xml">
+            <list create="false">
+                <field name="uuid"/>
+                <field name="user_id"/>
+                <field name="state" widget="badge"/>
+                <field name="expires_at"/>
+                <field name="amount_total"/>
+                <field name="order_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="kora_bag_form" model="ir.ui.view">
+        <field name="name">kora.bag.form</field>
+        <field name="model">kora.bag</field>
+        <field name="arch" type="xml">
+            <form create="false" edit="false">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="uuid"/>
+                            <field name="user_id"/>
+                            <field name="state"/>
+                        </group>
+                        <group>
+                            <field name="expires_at"/>
+                            <field name="stripe_payment_intent"/>
+                            <field name="order_id"/>
+                        </group>
+                    </group>
+                    <field name="line_ids">
+                        <list>
+                            <field name="product_id"/>
+                            <field name="quantity"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_kora_bags" model="ir.actions.act_window">
+        <field name="name">Bolsas</field>
+        <field name="res_model">kora.bag</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Promociones -->
+    <record id="kora_promotion_list" model="ir.ui.view">
+        <field name="name">kora.promotion.list</field>
+        <field name="model">kora.promotion</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="code"/>
+                <field name="description"/>
+                <field name="discount_type"/>
+                <field name="discount_value"/>
+                <field name="current_uses"/>
+                <field name="max_uses"/>
+                <field name="start_date"/>
+                <field name="end_date"/>
+                <field name="is_active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="kora_promotion_form" model="ir.ui.view">
+        <field name="name">kora.promotion.form</field>
+        <field name="model">kora.promotion</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="description"/>
+                            <field name="discount_type"/>
+                            <field name="discount_value"/>
+                            <field name="min_order_amount"/>
+                        </group>
+                        <group>
+                            <field name="is_active"/>
+                            <field name="start_date"/>
+                            <field name="end_date"/>
+                            <field name="max_uses"/>
+                            <field name="current_uses"/>
+                            <field name="applicable_category"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_kora_promotions" model="ir.actions.act_window">
+        <field name="name">Promociones</field>
+        <field name="res_model">kora.promotion</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Reseñas y favoritos -->
+    <record id="kora_review_list" model="ir.ui.view">
+        <field name="name">kora.review.list</field>
+        <field name="model">kora.review</field>
+        <field name="arch" type="xml">
+            <list create="false">
+                <field name="create_date" string="Fecha"/>
+                <field name="product_tmpl_id"/>
+                <field name="user_id"/>
+                <field name="rating"/>
+                <field name="comment"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_kora_reviews" model="ir.actions.act_window">
+        <field name="name">Reseñas</field>
+        <field name="res_model">kora.review</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <record id="kora_wishlist_list" model="ir.ui.view">
+        <field name="name">kora.wishlist.list</field>
+        <field name="model">kora.wishlist</field>
+        <field name="arch" type="xml">
+            <list create="false">
+                <field name="create_date" string="Añadido"/>
+                <field name="user_id"/>
+                <field name="product_tmpl_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_kora_wishlist" model="ir.actions.act_window">
+        <field name="name">Favoritos</field>
+        <field name="res_model">kora.wishlist</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <!-- Mensajes de contacto -->
+    <record id="kora_contact_report_list" model="ir.ui.view">
+        <field name="name">kora.contact.report.list</field>
+        <field name="model">kora.contact.report</field>
+        <field name="arch" type="xml">
+            <list create="false">
+                <field name="create_date" string="Fecha"/>
+                <field name="name"/>
+                <field name="email"/>
+                <field name="subject"/>
+                <field name="status" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="kora_contact_report_form" model="ir.ui.view">
+        <field name="name">kora.contact.report.form</field>
+        <field name="model">kora.contact.report</field>
+        <field name="arch" type="xml">
+            <form create="false">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="email"/>
+                            <field name="subject"/>
+                        </group>
+                        <group>
+                            <field name="status"/>
+                            <field name="create_date" string="Recibido"/>
+                            <field name="replied_at"/>
+                        </group>
+                    </group>
+                    <group string="Mensaje">
+                        <field name="message" nolabel="1" colspan="2" readonly="1"/>
+                    </group>
+                    <group string="Respuesta">
+                        <field name="admin_reply" nolabel="1" colspan="2"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_kora_contact_reports" model="ir.actions.act_window">
+        <field name="name">Mensajes de contacto</field>
+        <field name="res_model">kora.contact.report</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Menú -->
+    <menuitem id="menu_kora_root" name="Kora" sequence="5" groups="base.group_user"/>
+    <menuitem id="menu_kora_orders" name="Pedidos" parent="menu_kora_root" action="action_kora_orders" sequence="10"/>
+    <menuitem id="menu_kora_catalog" name="Catálogo" parent="menu_kora_root" sequence="20"/>
+    <menuitem id="menu_kora_products" name="Productos" parent="menu_kora_catalog" action="action_kora_products" sequence="10"/>
+    <menuitem id="menu_kora_stock" name="Stock por talla" parent="menu_kora_catalog" action="action_kora_stock" sequence="20"/>
+    <menuitem id="menu_kora_promotions" name="Promociones" parent="menu_kora_catalog" action="action_kora_promotions" sequence="30"/>
+    <menuitem id="menu_kora_reviews" name="Reseñas" parent="menu_kora_catalog" action="action_kora_reviews" sequence="40"/>
+    <menuitem id="menu_kora_customers_root" name="Clientes" parent="menu_kora_root" sequence="30"/>
+    <menuitem id="menu_kora_customers" name="Clientes" parent="menu_kora_customers_root" action="action_kora_customers" sequence="10"/>
+    <menuitem id="menu_kora_bags" name="Bolsas" parent="menu_kora_customers_root" action="action_kora_bags" sequence="20"/>
+    <menuitem id="menu_kora_wishlist" name="Favoritos" parent="menu_kora_customers_root" action="action_kora_wishlist" sequence="30"/>
+    <menuitem id="menu_kora_contact" name="Mensajes de contacto" parent="menu_kora_root" action="action_kora_contact_reports" sequence="40"/>
+
+</odoo>
