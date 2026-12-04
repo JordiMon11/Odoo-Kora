@@ -1,9 +1,9 @@
-"""Endpoints generales: estado del servicio y usuario autenticado."""
+"""Endpoints técnicos: estado del servicio y usuario de integración."""
 
 from odoo import http, release
 from odoo.http import request
 
-from .utils import API_PREFIX, api_endpoint, json_response
+from .utils import API_PREFIX, json_response
 
 
 class KoraApiController(http.Controller):
@@ -14,9 +14,8 @@ class KoraApiController(http.Controller):
         return json_response({"status": "ok", "odoo_version": release.version})
 
     @http.route(f"{API_PREFIX}/me", type="http", auth="bearer", methods=["GET"], csrf=False, save_session=False)
-    @api_endpoint
     def me(self):
-        """Devuelve los datos del usuario dueño de la API Key."""
+        """Usuario dueño de la API Key de Odoo (integraciones internas)."""
         user = request.env.user
         return json_response({
             "id": user.id,

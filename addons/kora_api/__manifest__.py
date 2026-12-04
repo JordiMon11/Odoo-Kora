@@ -1,21 +1,28 @@
 {
     "name": "Kora API",
-    "summary": "Base para la API REST del proyecto Kora",
+    "summary": "Backend de la tienda Kora sobre Odoo: API REST compatible con el frontend Next.js",
     "description": """
-Módulo base para exponer la API REST de Kora desde Odoo.
+Sustituye al backend Spring Boot de Kora manteniendo las mismas rutas y formatos JSON.
 
-Incluye:
-- Endpoint de salud sin autenticación.
-- Autenticación con API Key (cabecera Authorization: Bearer).
-- Utilidades para respuestas JSON y gestión de errores.
-- Ejemplo CRUD completo sobre contactos (res.partner).
+- Autenticación JWT, verificación en dos pasos y recuperación de contraseña.
+- Catálogo con tallas (variantes) y stock por talla.
+- Bolsa de compra con reserva de stock y caducidad.
+- Pedidos sobre pedidos de venta de Odoo y pago con Stripe.
+- Favoritos, reseñas, promociones y mensajes de contacto.
+- Panel de administración y menú Kora en el backend de Odoo.
 """,
-    "version": "19.0.1.0.0",
-    "category": "Technical",
+    "version": "19.0.2.0.0",
+    "category": "Sales",
     "author": "Kora",
     "license": "LGPL-3",
-    "depends": ["base", "contacts"],
-    "data": [],
+    "depends": ["base", "mail", "product", "sale"],
+    "external_dependencies": {"python": ["requests"]},
+    "data": [
+        "security/ir.model.access.csv",
+        "data/kora_data.xml",
+        "data/mail_templates.xml",
+        "views/kora_views.xml",
+    ],
     "installable": True,
-    "application": False,
+    "application": True,
 }

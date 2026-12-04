@@ -1,86 +1,161 @@
-"""Utilidades comunes para todos los endpoints de la API."""
+"""Utilidades comunes de la API: autenticación JWT, JSON, errores y CORS."""
 
 import functools
+import inspect
 import json
 import logging
+import os
 
+from psycopg2 import IntegrityError
+
+from odoo import http
 from odoo.exceptions import AccessError, MissingError, UserError, ValidationError
 from odoo.http import request
+
+from ..tools import jwt
 
 _logger = logging.getLogger(__name__)
 
 API_PREFIX = "/api/v1"
+CORS_ORIGIN = os.environ.get("KORA_FRONTEND_URL") or "http://localhost:3000"
+CORS_HEADERS = {
+    "Access-Control-Allow-Origin": CORS_ORIGIN,
+    "Access-Control-Allow-Credentials": "true",
+    "Vary": "Origin",
+}
+PREFLIGHT_HEADERS = {
+    **CORS_HEADERS,
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, Origin, X-Requested-With, X-Kora-OAuth-Secret",
+    "Access-Control-Max-Age": "3600",
+}
 
 
-def json_response(data, status=200):
-    """Devuelve una respuesta JSON."""
-    return request.make_json_response(data, status=status)
+class KoraApiError(Exception):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def json_response(data=None, status=200):
+    """Respuesta JSON. Con data=None devuelve el cuerpo vacío, como Spring."""
+    if data is None:
+        return request.make_response("", headers=list(CORS_HEADERS.items()), status=status)
+    return request.make_json_response(data, headers=CORS_HEADERS, status=status)
 
 
 def json_error(message, status=400):
-    """Devuelve un error JSON con formato estándar."""
-    return json_response({"error": {"code": status, "message": message}}, status)
+    return json_response({"status": status, "error": message, "message": message}, status)
 
 
-def get_json_body():
-    """Lee el cuerpo de la petición como JSON."""
-    if request.httprequest.mimetype != "application/json":
-        raise ValueError("Falta la cabecera Content-Type: application/json")
+def get_json_body(default=None):
     raw = request.httprequest.get_data(as_text=True)
-    if not raw:
-        return {}
+    if not raw or not raw.strip():
+        return {} if default is None else default
     try:
-        data = json.loads(raw)
+        return json.loads(raw)
     except ValueError as exc:
-        raise ValueError("El cuerpo de la petición no es un JSON válido") from exc
-    if not isinstance(data, dict):
-        raise ValueError("El cuerpo de la petición debe ser un objeto JSON")
-    return data
+        raise KoraApiError(400, "El cuerpo de la petición no es un JSON válido") from exc
 
 
-def serialize_record(record, fields):
-    """Convierte un registro en diccionario. Los vacíos de Odoo (False) pasan a None."""
-    data = record.read(fields)[0]
-    return {
-        name: value if value is not False or record._fields[name].type == "boolean" else None
-        for name, value in data.items()
+def get_config(key, default=""):
+    return request.env["ir.config_parameter"].sudo().get_param(f"kora.{key}", default) or default
+
+
+def issue_token(user):
+    """Genera el JWT con los mismos claims que el backend Spring."""
+    claims = {
+        "sub": user.login,
+        "id": user.id,
+        "name": user.name,
+        "username": user.kora_username,
+        "role": "ADMIN" if user.kora_is_admin() else "USER",
     }
+    return jwt.encode(claims, get_config("jwt_secret"))
 
 
-def get_int_param(name, default, minimum=0, maximum=None):
-    """Lee un parámetro numérico de la URL con valor por defecto y límites."""
-    value = request.params.get(name)
-    if value in (None, ""):
-        return default
+def authenticated_user(required=True):
+    """Devuelve el usuario del token Bearer, o None si no hay token y no es obligatorio."""
+    header = request.httprequest.headers.get("Authorization", "")
+    if not header.lower().startswith("bearer "):
+        if required:
+            raise KoraApiError(401, "No autenticado")
+        return None
+    secret = get_config("jwt_secret")
+    if not secret:
+        raise KoraApiError(500, "JWT no configurado en el servidor")
     try:
-        value = int(value)
-    except ValueError as exc:
-        raise ValueError(f"El parámetro '{name}' debe ser un número entero") from exc
-    value = max(value, minimum)
-    if maximum is not None:
-        value = min(value, maximum)
-    return value
+        payload = jwt.decode(header[7:].strip(), secret)
+    except jwt.InvalidToken as exc:
+        raise KoraApiError(401, str(exc)) from exc
+    user = request.env["res.users"].sudo().browse(int(payload.get("id") or 0)).exists()
+    if not user or not user.active:
+        raise KoraApiError(401, "Usuario no encontrado")
+    return user
 
 
-def api_endpoint(func):
-    """Convierte las excepciones de Odoo en respuestas JSON y deshace cambios a medias."""
+def kora_route(routes, methods, auth=None):
+    """Declara un endpoint de la API Kora.
 
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
-        try:
-            return func(*args, **kwargs)
-        except MissingError as exc:
-            request.env.cr.rollback()
-            return json_error(str(exc), 404)
-        except AccessError as exc:
-            request.env.cr.rollback()
-            return json_error(str(exc), 403)
-        except (ValidationError, UserError, ValueError) as exc:
-            request.env.cr.rollback()
-            return json_error(str(exc), 400)
-        except Exception:
-            request.env.cr.rollback()
-            _logger.exception("Error inesperado en la API")
-            return json_error("Error interno del servidor", 500)
+    auth: None (público), "optional", "user" o "admin".
+    Si la función tiene un parámetro "user", recibe el usuario autenticado.
+    """
 
-    return wrapper
+    def decorator(func):
+        accepted = set(inspect.signature(func).parameters)
+
+        @functools.wraps(func)
+        def wrapper(self, **kwargs):
+            if request.httprequest.method == "OPTIONS":
+                return request.make_response("", headers=list(PREFLIGHT_HEADERS.items()), status=204)
+            try:
+                if auth:
+                    user = authenticated_user(required=auth != "optional")
+                    if auth == "admin" and not user.kora_is_admin():
+                        raise KoraApiError(403, "Acceso solo para administradores")
+                    kwargs["user"] = user
+                return func(self, **{key: value for key, value in kwargs.items() if key in accepted})
+            except KoraApiError as exc:
+                request.env.cr.rollback()
+                return json_error(exc.message, exc.status)
+            except MissingError as exc:
+                request.env.cr.rollback()
+                return json_error(str(exc), 404)
+            except AccessError as exc:
+                request.env.cr.rollback()
+                return json_error(str(exc), 403)
+            except IntegrityError:
+                request.env.cr.rollback()
+                return json_error("El registro ya existe", 409)
+            except (ValidationError, UserError) as exc:
+                request.env.cr.rollback()
+                return json_error(exc.args[0] if exc.args else str(exc), 400)
+            except Exception:
+                request.env.cr.rollback()
+                _logger.exception("Error inesperado en %s", request.httprequest.path)
+                return json_error("Error interno del servidor", 500)
+
+        return http.route(
+            routes, type="http", auth="public", methods=methods, csrf=False, save_session=False,
+        )(wrapper)
+
+    return decorator
+
+
+def to_float(value):
+    if value in (None, ""):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def to_int(value):
+    if value in (None, ""):
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None

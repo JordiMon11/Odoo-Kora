@@ -62,11 +62,21 @@ Varios a la vez: `./scripts/update-module.sh kora_api,sale_management`.
 ./scripts/test.sh kora_api
 ```
 
-Busca al final de la salida una línea como:
+Se ejecutan en una base de datos temporal (`<ODOO_DB>_test`) que se borra al terminar, así que no tocan tus datos. Busca al final de la salida:
 
 ```
-0 failed, 0 error(s) of 5 tests
+0 failed, 0 error(s) of 38 tests
 ```
+
+## Correos
+
+En desarrollo los correos van a Mailpit: **http://localhost:8025**. En Odoo, la cola de correos está en Ajustes > Técnico > Correos electrónicos (requiere modo desarrollador).
+
+## Tareas programadas
+
+| Tarea | Frecuencia | Qué hace |
+|---|---|---|
+| Kora: caducar bolsas | 10 minutos | Caduca bolsas activas vencidas, devuelve su stock y borra las caducadas hace más de 24 h |
 
 ## Consola de Odoo
 
@@ -114,8 +124,12 @@ Cambiar de versión mayor (por ejemplo de 19 a 20) **no** es automático: requie
 | `odoo` no arranca y `odoo-init` falla | Error al instalar un módulo | `docker compose logs odoo-init` y revisa el error |
 | `bad interpreter` o `\r` en los scripts | Saltos de línea de Windows | `git config --global core.autocrlf input` y vuelve a clonar |
 | `password authentication failed` | Cambiaste `POSTGRES_PASSWORD` después de crear la BD | Vuelve a la contraseña original o cámbiala dentro de PostgreSQL |
-| La API responde `401` | Falta la cabecera, clave mal copiada o caducada | Crea una nueva API Key |
-| La API responde `403` | El usuario de la clave no tiene permisos | Revisa los grupos del usuario en Ajustes > Usuarios |
+| La API responde `401` | Falta el token, está caducado (24 h) o se firmó con otra clave | Vuelve a hacer login |
+| La API responde `403` en rutas de admin | El usuario no tiene **Rol Kora** = `admin` | Cámbialo en Kora > Clientes |
+| El frontend da error de CORS | `KORA_FRONTEND_URL` no coincide con el origen del navegador | Ajusta la variable y `docker compose up -d` |
+| No llegan correos | SMTP mal configurado | Mira Mailpit (desarrollo) o `docker compose logs odoo` |
+| `/checkout/create-payment-intent` responde `503` | Falta `STRIPE_SECRET_KEY` | Defínela en `.env` |
+| Los pedidos salen en USD | La compañía ya tenía apuntes contables al instalar | Cambia la moneda en Ajustes > Compañías |
 | Los cambios en Python no se ven | Odoo no se ha reiniciado | `docker compose restart odoo` |
 | Los cambios en modelos o vistas no se ven | El módulo no se ha actualizado | `./scripts/update-module.sh kora_api` |
 

@@ -1,0 +1,44 @@
+import json
+
+from odoo.tests import HttpCase
+
+PASSWORD = "Secreta1!"
+
+
+class KoraApiCase(HttpCase):
+    """Base de las pruebas: usuarios cliente y admin, y un producto con tallas."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env["ir.config_parameter"].sudo().set_param("kora.jwt_secret", "secreto-de-pruebas-kora")
+        cls.env["ir.config_parameter"].sudo().set_param("kora.stripe_secret_key", "")
+        cls.env["res.company"]._kora_setup_currency()
+        Users = cls.env["res.users"]
+        cls.customer = Users.kora_create_customer("Ana", "ana_test", "ana@kora-tests.local", PASSWORD)
+        cls.admin = Users.kora_create_customer("Jefa", "jefa_test", "jefa@kora-tests.local", PASSWORD)
+        cls.admin.kora_role = "admin"
+        cls.product = cls.env["product.template"].create({"name": "Zapatilla Test", "type": "consu", "list_price": 50.0})
+        cls.product.kora_set_sizes([{"size": "40", "stock": 3}, {"size": "41", "stock": 1}])
+        cls.size_40 = cls.product.kora_size_value("40")
+
+    def call(self, method, path, body=None, user=None, raw=None, headers=None):
+        all_headers = {"Content-Type": "application/json", **(headers or {})}
+        if user:
+            all_headers["Authorization"] = f"Bearer {self.token(user)}"
+        data = raw if raw is not None else (json.dumps(body) if body is not None else None)
+        return self.url_open(path, data=data, headers=all_headers, method=method)
+
+    def token(self, user):
+        response = self.url_open(
+            "/auth/login",
+            data=json.dumps({"email": user.login, "password": PASSWORD}),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        return response.json()["token"]
+
+    def stock_of(self, size_value):
+        variant = self.product.product_variant_ids.filtered(lambda v: v.kora_size_value_id == size_value)
+        variant.invalidate_recordset(["kora_stock"])
+        return variant.kora_stock

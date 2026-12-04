@@ -15,6 +15,20 @@ x-odoo-common: &odoo-common
     ODOO_ADMIN_PASSWORD: ${ODOO_ADMIN_PASSWORD:?Falta ODOO_ADMIN_PASSWORD en .env}
     ODOO_LANG: ${ODOO_LANG:-es_ES}
     ODOO_MODULES: ${ODOO_MODULES:-kora_api}
+    ODOO_UPDATE_MODULES: ${ODOO_UPDATE_MODULES-kora_api}
+    KORA_PUBLIC_URL: ${KORA_PUBLIC_URL:-http://localhost:8069}
+    KORA_FRONTEND_URL: ${KORA_FRONTEND_URL:-http://localhost:3000}
+    KORA_JWT_SECRET: ${KORA_JWT_SECRET:-}
+    KORA_MAIL_FROM: ${KORA_MAIL_FROM:-KORA <no-reply@kora.local>}
+    KORA_ADMIN_SETUP_SECRET: ${KORA_ADMIN_SETUP_SECRET:-}
+    KORA_OAUTH_SECRET: ${KORA_OAUTH_SECRET:-}
+    STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+    STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    SMTP_HOST: ${SMTP_HOST:-mailpit}
+    SMTP_PORT: ${SMTP_PORT:-1025}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    SMTP_SSL: ${SMTP_SSL:-False}
   volumes:
     - ./config/odoo.conf:/opt/kora/odoo.conf.template:ro
     - ./docker/entrypoint.sh:/opt/kora/entrypoint.sh:ro
@@ -37,7 +51,14 @@ services:
       timeout: 5s
       retries: 20
 
-  # Crea la base de datos e instala los módulos. Se ejecuta y termina.
+  # Servidor de correo de pruebas: captura los emails en http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
+
+  # Crea la base de datos, instala y actualiza los módulos. Se ejecuta y termina.
   odoo-init:
     <<: *odoo-common
     command: ["init"]
@@ -45,6 +66,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
   odoo:
     <<: *odoo-common

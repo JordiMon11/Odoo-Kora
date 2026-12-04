@@ -126,26 +126,45 @@ location /websocket {
 }
 ```
 
-## 5. CORS para la API
+## 5. Variables de la tienda
 
-Si un frontend en otro dominio debe llamar a la API, añade las cabeceras en Nginx solo para `/api/`:
+El módulo `kora_api` ya envía las cabeceras CORS para el origen de `KORA_FRONTEND_URL`. No añadas cabeceras CORS en Nginx o se duplicarán.
 
-```nginx
-location /api/ {
-    if ($request_method = OPTIONS) {
-        add_header Access-Control-Allow-Origin "https://app.tudominio.com";
-        add_header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS";
-        add_header Access-Control-Allow-Headers "Authorization, Content-Type";
-        return 204;
-    }
-    add_header Access-Control-Allow-Origin "https://app.tudominio.com" always;
-    proxy_pass http://odoo;
-}
+```dotenv
+KORA_PUBLIC_URL=https://api.tudominio.com
+KORA_FRONTEND_URL=https://tudominio.com
+KORA_MAIL_FROM=KORA <no-reply@tudominio.com>
+KORA_OAUTH_SECRET=<cadena larga aleatoria>
 ```
 
-Indica siempre el dominio concreto, nunca `*`.
+- `KORA_JWT_SECRET`: déjala vacía (se genera una) o pon una cadena aleatoria de 48+ caracteres. Cambiarla invalida todas las sesiones.
+- `KORA_OAUTH_SECRET`: el frontend debe enviarla en la cabecera `X-Kora-OAuth-Secret` al llamar a `/auth/oauth-login` desde el servidor de NextAuth. Sin ella cualquiera podría iniciar sesión como cualquier email.
+- `KORA_ADMIN_SETUP_SECRET`: déjala vacía salvo cuando necesites promover un administrador con `/api/admin/promote`.
 
-## 6. Copias de seguridad
+## 6. Correo real
+
+Sustituye Mailpit por un proveedor SMTP (Brevo, Mailgun, Amazon SES, Gmail con contraseña de aplicación...):
+
+```dotenv
+SMTP_HOST=smtp-relay.brevo.com
+SMTP_PORT=587
+SMTP_USER=<usuario>
+SMTP_PASSWORD=<clave>
+SMTP_SSL=True
+```
+
+Puedes quitar el servicio `mailpit` de `docker-compose.yml` (y de `depends_on`).
+
+## 7. Stripe
+
+1. En `.env`: `STRIPE_SECRET_KEY=sk_live_...`.
+2. En el panel de Stripe > Developers > Webhooks, crea un endpoint `https://api.tudominio.com/stripe/webhook` con el evento `payment_intent.succeeded`.
+3. Copia su secreto de firma a `STRIPE_WEBHOOK_SECRET`.
+4. `docker compose up -d`.
+
+Con la clave definida, `/orders/from-bag/{bagId}` comprueba en Stripe que el pago está completado antes de crear el pedido.
+
+## 8. Copias de seguridad
 
 - Programa `./scripts/backup.sh` a diario (ver [05-operacion.md](05-operacion.md)).
 - Copia los backups fuera del servidor.
@@ -158,5 +177,7 @@ Indica siempre el dominio concreto, nunca `*`.
 - [ ] HTTPS activo y `proxy_mode = True`
 - [ ] `workers` configurados según el servidor
 - [ ] Copias diarias automáticas y fuera del servidor
-- [ ] Usuario de integración con API Key propia
+- [ ] `KORA_PUBLIC_URL`, `KORA_FRONTEND_URL` y `KORA_OAUTH_SECRET` definidos
+- [ ] SMTP real configurado
+- [ ] Stripe en modo live con webhook firmado
 - [ ] Cortafuegos con solo los puertos 22, 80 y 443 abiertos

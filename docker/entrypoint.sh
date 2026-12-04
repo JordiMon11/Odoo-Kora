@@ -19,26 +19,55 @@ PY
 
 case "$1" in
     init)
-        echo "[kora] Instalando módulos: ${ODOO_MODULES}"
-        /entrypoint.sh odoo -d "$ODOO_DB" -i "$ODOO_MODULES" \
+        echo "[kora] Instalando módulos: ${ODOO_MODULES}. Actualizando: ${ODOO_UPDATE_MODULES:-ninguno}"
+        UPDATE_ARGS=()
+        if [ -n "$ODOO_UPDATE_MODULES" ]; then
+            UPDATE_ARGS=(-u "$ODOO_UPDATE_MODULES")
+        fi
+        /entrypoint.sh odoo -d "$ODOO_DB" -i "$ODOO_MODULES" "${UPDATE_ARGS[@]}" \
             --load-language="$ODOO_LANG" --stop-after-init
 
-        echo "[kora] Revisando la contraseña del usuario admin"
+        echo "[kora] Aplicando configuración"
         /entrypoint.sh odoo shell -d "$ODOO_DB" --no-http --log-level=warn <<'PY'
 import os
+import secrets
 from odoo.exceptions import AccessDenied
 
+# Contraseña de admin: solo si sigue siendo la de por defecto
 admin = env.ref("base.user_admin")
 try:
-    # Si sigue con la contraseña por defecto, se cambia por la del .env
     admin.with_user(admin)._check_credentials({"type": "password", "password": "admin"}, {"interactive": False})
     admin.password = os.environ["ODOO_ADMIN_PASSWORD"]
     if os.environ.get("ODOO_LANG"):
         admin.lang = os.environ["ODOO_LANG"]
-    env.cr.commit()
     print("[kora] Contraseña de admin actualizada")
 except AccessDenied:
-    print("[kora] La contraseña de admin ya estaba personalizada")
+    pass
+
+# Parámetros de Kora: el .env es la fuente de verdad
+params = env["ir.config_parameter"].sudo()
+mapping = {
+    "kora.frontend_url": "KORA_FRONTEND_URL",
+    "kora.mail_from": "KORA_MAIL_FROM",
+    "kora.stripe_secret_key": "STRIPE_SECRET_KEY",
+    "kora.stripe_webhook_secret": "STRIPE_WEBHOOK_SECRET",
+    "kora.admin_setup_secret": "KORA_ADMIN_SETUP_SECRET",
+    "kora.oauth_secret": "KORA_OAUTH_SECRET",
+}
+for key, var in mapping.items():
+    params.set_param(key, os.environ.get(var, ""))
+
+jwt_secret = os.environ.get("KORA_JWT_SECRET") or params.get_param("kora.jwt_secret") or secrets.token_urlsafe(48)
+params.set_param("kora.jwt_secret", jwt_secret)
+
+# Moneda EUR: se aplica aquí porque el plan contable genérico de Odoo se carga en USD
+env["res.company"]._kora_setup_currency()
+
+if os.environ.get("KORA_PUBLIC_URL"):
+    params.set_param("web.base.url", os.environ["KORA_PUBLIC_URL"].rstrip("/"))
+    params.set_param("web.base.url.freeze", "True")
+
+env.cr.commit()
 PY
         echo "[kora] Inicialización completada"
         ;;

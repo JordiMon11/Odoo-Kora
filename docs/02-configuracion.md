@@ -23,12 +23,41 @@ Al arrancar, `docker/entrypoint.sh` genera el `odoo.conf` definitivo sustituyend
 | `ODOO_ADMIN_PASSWORD` | obligatoria | Contraseña inicial del usuario `admin` |
 | `ODOO_LANG` | `es_ES` | Idioma que se instala y se asigna a `admin` |
 | `ODOO_MODULES` | `kora_api` | Módulos que se instalan al arrancar, separados por comas |
+| `ODOO_UPDATE_MODULES` | `kora_api` | Módulos que se actualizan en cada arranque. Vacío para no actualizar |
+
+### Variables de la tienda Kora
+
+Se copian a los parámetros del sistema de Odoo (`ir.config_parameter`, claves `kora.*`) en cada arranque.
+
+| Variable | Por defecto | Descripción |
+|---|---|---|
+| `KORA_PUBLIC_URL` | `http://localhost:8069` | URL pública de Odoo. Se usa en las URLs de las imágenes subidas |
+| `KORA_FRONTEND_URL` | `http://localhost:3000` | Origen permitido por CORS y base del enlace de restablecer contraseña |
+| `KORA_JWT_SECRET` | generada | Clave de firma de los JWT. Si está vacía se genera una al instalar y se conserva en la BD |
+| `KORA_MAIL_FROM` | `KORA <no-reply@kora.local>` | Remitente de los correos |
+| `KORA_ADMIN_SETUP_SECRET` | vacío | Secreto de `/api/admin/promote`. Vacío: endpoint desactivado |
+| `KORA_OAUTH_SECRET` | vacío | Si se define, `/auth/oauth-login` exige la cabecera `X-Kora-OAuth-Secret` con este valor |
+| `STRIPE_SECRET_KEY` | vacío | Clave secreta de Stripe. Vacío: pagos desactivados y los pedidos no exigen pago |
+| `STRIPE_WEBHOOK_SECRET` | vacío | Secreto de firma del webhook `/stripe/webhook` |
+
+### Correo saliente
+
+| Variable | Por defecto | Descripción |
+|---|---|---|
+| `SMTP_HOST` | `mailpit` | Servidor SMTP |
+| `SMTP_PORT` | `1025` | Puerto SMTP |
+| `SMTP_USER` / `SMTP_PASSWORD` | vacío | Credenciales SMTP |
+| `SMTP_SSL` | `False` | `True` para SMTP con SSL/STARTTLS |
+| `MAILPIT_PORT` | `8025` | Puerto de la bandeja de pruebas de Mailpit |
+
+En desarrollo todos los correos (2FA, bienvenida de pedido, restablecer contraseña...) se quedan en Mailpit: **http://localhost:8025**. En producción apunta `SMTP_*` a un proveedor real (ver [06 - Producción](06-produccion.md)).
 
 Notas:
 
 - `ODOO_ADMIN_PASSWORD` solo se aplica mientras `admin` tenga la contraseña por defecto. Si la cambias después desde Odoo, el arranque no la sobrescribe.
 - `POSTGRES_USER` y `POSTGRES_PASSWORD` solo se aplican cuando el volumen de PostgreSQL se crea por primera vez. Para cambiarlos después hay que hacerlo dentro de PostgreSQL.
-- Si cambias `ODOO_PORT`, la URL pasa a ser `http://localhost:<puerto>`.
+- Si cambias `ODOO_PORT`, la URL pasa a ser `http://localhost:<puerto>`; actualiza también `KORA_PUBLIC_URL`.
+- Ninguna contraseña o clave del `.env` puede contener `$`: Docker Compose lo interpreta como variable.
 
 ## Instalar más módulos al arrancar
 
@@ -60,6 +89,7 @@ docker compose up -d
 | `limit_time_cpu` / `limit_time_real` | `600` / `1200` | Margen para operaciones largas |
 | `proxy_mode` | `False` | Poner a `True` detrás de Nginx o Traefik |
 | `log_level` | `info` | Nivel de detalle de los logs |
+| `smtp_*` | `{{SMTP_*}}` | Servidor de correo saliente |
 
 Tras modificar `odoo.conf`:
 
@@ -78,7 +108,7 @@ Para añadir una variable nueva del `.env` a la plantilla:
 | Volumen | Contenido |
 |---|---|
 | `db-data` | Datos de PostgreSQL |
-| `odoo-data` | Adjuntos (filestore) y sesiones de Odoo |
+| `odoo-data` | Adjuntos (filestore), imágenes subidas y sesiones de Odoo |
 
 Se conservan aunque ejecutes `docker compose down`. Solo `docker compose down -v` los borra.
 
