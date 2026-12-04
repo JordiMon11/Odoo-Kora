@@ -22,7 +22,7 @@ La API Kora usa **JWT HS256** con los mismos claims que Spring:
 - Caduca a las 24 h.
 - Se envía en la cabecera `Authorization: Bearer <token>`.
 - Se firma con `KORA_JWT_SECRET` (parámetro `kora.jwt_secret`).
-- `role` es `ADMIN` si el usuario tiene **Rol Kora** = `admin` en Odoo.
+- `role` es `ADMIN` si el usuario tiene **Rol Kora** = Administrador en Odoo.
 
 Niveles de acceso usados en las tablas:
 

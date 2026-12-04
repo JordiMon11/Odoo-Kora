@@ -128,7 +128,7 @@ curl http://localhost:8069/users/me -H "Authorization: Bearer EL_TOKEN"
 
 Los correos que envía la tienda (código 2FA, confirmación de pedido...) se ven en **http://localhost:8025** (Mailpit).
 
-Para que un usuario sea administrador de la tienda: Odoo > **Kora > Clientes** > abre el usuario > campo **Rol Kora** = `admin`.
+Para que un usuario sea administrador de la tienda: Odoo > **Kora > Clientes** > abre el usuario > campo **Rol Kora** = Administrador.
 
 Referencia de todos los endpoints: [03-api-rest.md](03-api-rest.md).
 

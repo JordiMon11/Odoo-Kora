@@ -125,7 +125,7 @@ Cambiar de versión mayor (por ejemplo de 19 a 20) **no** es automático: requie
 | `bad interpreter` o `\r` en los scripts | Saltos de línea de Windows | `git config --global core.autocrlf input` y vuelve a clonar |
 | `password authentication failed` | Cambiaste `POSTGRES_PASSWORD` después de crear la BD | Vuelve a la contraseña original o cámbiala dentro de PostgreSQL |
 | La API responde `401` | Falta el token, está caducado (24 h) o se firmó con otra clave | Vuelve a hacer login |
-| La API responde `403` en rutas de admin | El usuario no tiene **Rol Kora** = `admin` | Cámbialo en Kora > Clientes |
+| La API responde `403` en rutas de admin | El usuario no tiene **Rol Kora** = Administrador | Cámbialo en Kora > Clientes |
 | El frontend da error de CORS | `KORA_FRONTEND_URL` no coincide con el origen del navegador | Ajusta la variable y `docker compose up -d` |
 | No llegan correos | SMTP mal configurado | Mira Mailpit (desarrollo) o `docker compose logs odoo` |
 | `/checkout/create-payment-intent` responde `503` | Falta `STRIPE_SECRET_KEY` | Defínela en `.env` |

@@ -135,6 +135,8 @@ Referencia completa: [docs/03-api-rest.md](docs/03-api-rest.md).
 | [06 - Producción](docs/06-produccion.md) | Despliegue en servidor con HTTPS, SMTP y Stripe |
 | [07 - Informe de migración](docs/07-informe-migracion.md) | Qué se migró desde Spring, qué se corrigió y qué falta |
 | [08 - Plan de corrección](docs/08-plan-de-correccion.md) | Errores pendientes, mejoras, orden de trabajo y cómo se recogieron las API |
+| [09 - Esquemas](docs/09-esquemas.md) | Arquitectura, modelo de datos, flujos de compra y autenticación, estados |
+| [10 - Guía de aplicación](docs/10-guia-de-aplicacion.md) | Fases, opciones de cada decisión y cambios exactos en la web |
 
 ## Licencia
 
