@@ -134,6 +134,7 @@ Referencia completa: [docs/03-api-rest.md](docs/03-api-rest.md).
 | [05 - Operación](docs/05-operacion.md) | Copias, actualizaciones, logs y problemas comunes |
 | [06 - Producción](docs/06-produccion.md) | Despliegue en servidor con HTTPS, SMTP y Stripe |
 | [07 - Informe de migración](docs/07-informe-migracion.md) | Qué se migró desde Spring, qué se corrigió y qué falta |
+| [08 - Plan de corrección](docs/08-plan-de-correccion.md) | Errores pendientes, mejoras, orden de trabajo y cómo se recogieron las API |
 
 ## Licencia
 
