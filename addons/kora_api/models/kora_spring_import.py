@@ -70,7 +70,10 @@ class KoraSpringImport(models.AbstractModel):
             stats = {}
             users = self._import_users(src, stats)
             sizes = {row["id"]: row["name"] for row in src.rows("size")}
+            discount_vals = self._kora_release_discount_product()
             products = self._import_products(src, sizes, stats, download_images)
+            if discount_vals:
+                self._kora_restore_discount_product(discount_vals)
             self._import_reviews(src, users, products, stats)
             self._import_wishlist(src, users, products, stats)
             self._import_promotions(src, stats)
@@ -80,6 +83,47 @@ class KoraSpringImport(models.AbstractModel):
             return stats
 
     # ── utilidades ──────────────────────────────────────────────────────────
+
+    DISCOUNT_XMLID = "product_kora_discount"
+
+    def _kora_release_discount_product(self):
+        """El producto interno de descuento se crea al instalar con un ID bajo (normalmente el 1) e impediría
+        conservar los IDs de los productos de Spring. Si todavía no se ha usado en ningún pedido ni factura,
+        se borra para dejar libre su ID y se vuelve a crear después de importar los productos.
+
+        Devuelve los valores para recrearlo, o None si no hace falta o no se puede.
+        """
+        template = self.env.ref(f"kora_api.{self.DISCOUNT_XMLID}", raise_if_not_found=False)
+        if not template:
+            return None
+        variants = template.with_context(active_test=False).product_variant_ids
+        used = self.env["sale.order.line"].search_count([("product_id", "in", variants.ids)], limit=1) or (
+            self.env["account.move.line"].search_count([("product_id", "in", variants.ids)], limit=1)
+        )
+        if used:
+            return None
+        vals = {
+            "name": template.name,
+            "type": template.type,
+            "list_price": 0,
+            "sale_ok": True,
+            "purchase_ok": False,
+            "kora_published": False,
+            "taxes_id": [fields.Command.clear()],
+        }
+        template.unlink()
+        return vals
+
+    def _kora_restore_discount_product(self, vals):
+        template = self.env["product.template"].create(vals)
+        self.env["ir.model.data"].create({
+            "module": "kora_api",
+            "name": self.DISCOUNT_XMLID,
+            "model": "product.template",
+            "res_id": template.id,
+            "noupdate": True,
+        })
+        return template
 
     def _keep_id(self, model, legacy_id):
         """Hace que el próximo registro de `model` reciba legacy_id, si ese ID está libre.
@@ -92,7 +136,8 @@ class KoraSpringImport(models.AbstractModel):
         current_max = self.env.cr.fetchone()[0]
         if not legacy_id or legacy_id <= current_max:
             return False
-        self.env.cr.execute("SELECT setval(pg_get_serial_sequence(%s, 'id'), %s, true)", [table, legacy_id - 1])
+        # setval(..., false): el próximo nextval() devuelve legacy_id (vale también para el ID 1)
+        self.env.cr.execute("SELECT setval(pg_get_serial_sequence(%s, 'id'), %s, false)", [table, legacy_id])
         return True
 
     def _fix_sequence(self, model):

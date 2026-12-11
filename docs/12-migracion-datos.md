@@ -50,6 +50,30 @@ Las bolsas no se importan: caducan a los 30 minutos.
 
 4. Comprueba en Odoo (Kora > Clientes, Productos, Pedidos) y entra en la web con un usuario antiguo.
 
+### Con el `data.sql` del proyecto KoraLocal
+
+Si los datos de la tienda están en un `data.sql` (el de `backend/src/main/resources/data.sql` de KoraLocal), no hace falta Java ni PostgreSQL: ese archivo solo trae los `INSERT` y el script crea antes las tablas que creaba Spring (`scripts/migration/spring-schema.sql`).
+
+1. Copia `data.sql` a la carpeta `Odoo-Kora`.
+2. Empieza con un Odoo recién creado (para conservar los IDs):
+
+   ```bash
+   docker compose down -v
+   ```
+   ```bash
+   docker compose up -d
+   ```
+
+3. Espera 2 minutos e importa:
+
+   ```bash
+   ./scripts/migrate-spring.sh data.sql
+   ```
+
+Las contraseñas de los usuarios de ejemplo de ese `data.sql` no son las que indica su readme (`Password1!`). Para entrar con ellos, usa "He olvidado mi contraseña" o cámbiala en Odoo (Kora > Clientes > el usuario > Acción > Cambiar contraseña).
+
+### Directamente desde la base de datos de Spring
+
 Si la base de datos de Spring sigue en marcha en otro servidor, puedes importar directamente sin volcado: rellena `SPRING_DB_HOST`, `SPRING_DB_PORT`, `SPRING_DB_NAME`, `SPRING_DB_USER` y `SPRING_DB_PASSWORD` en `.env` y ejecuta `./scripts/migrate-spring.sh` sin argumentos.
 
 ## Repetir la importación
@@ -58,7 +82,7 @@ Se puede ejecutar varias veces: lo ya importado se reconoce por su ID de Spring 
 
 ## IDs y números de pedido
 
-Los IDs se conservan si Odoo todavía no tiene registros con IDs mayores, que es lo normal en una instalación nueva. Si no se puede (por ejemplo, ya se crearon productos de prueba en Odoo), el producto recibe un ID nuevo y el resumen lo indica en "con el mismo ID". Para un pedido, el número `KOR-` siempre es el de Spring, pero la web calcula el número a partir del ID: por eso conviene **importar en una base de datos de Odoo recién creada**.
+Los IDs se conservan si Odoo todavía no tiene registros con IDs mayores, que es lo normal en una instalación nueva (el producto interno "Descuento promocional KORA" se aparta durante la importación para no ocupar el ID 1). Si no se puede (por ejemplo, ya se crearon productos de prueba en Odoo), el producto recibe un ID nuevo y el resumen lo indica en "con el mismo ID". Para un pedido, el número `KOR-` siempre es el de Spring, pero la web calcula el número a partir del ID: por eso conviene **importar en una base de datos de Odoo recién creada**.
 
 ## Contraseñas
 

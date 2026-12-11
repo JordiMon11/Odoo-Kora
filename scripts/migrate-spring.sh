@@ -4,6 +4,7 @@
 #
 # Uso:
 #   ./scripts/migrate-spring.sh kora-spring.dump   Restaura el volcado en el contenedor db e importa
+#   ./scripts/migrate-spring.sh data.sql           Igual con un .sql (volcado o el data.sql de Spring, que solo trae INSERT)
 #   ./scripts/migrate-spring.sh                    Importa desde la BD indicada en SPRING_DB_* (.env)
 #
 # Se puede repetir sin duplicar datos. Haz antes una copia: ./scripts/backup.sh
@@ -28,7 +29,13 @@ if [ -n "$DUMP" ]; then
     if head -c 5 "$DUMP" | grep -q "PGDMP"; then
         docker compose exec -T db pg_restore -U "$PGUSER" -d "$SPRING_DB" --no-owner --no-acl < "$DUMP"
     else
-        docker compose exec -T db psql -q -U "$PGUSER" -d "$SPRING_DB" < "$DUMP" > /dev/null
+        # Un data.sql de Spring solo trae INSERT: primero se crean las tablas que creaba Hibernate
+        if ! grep -qi "CREATE TABLE" "$DUMP"; then
+            echo "El archivo solo tiene datos: creando antes las tablas de Spring..."
+            docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U "$PGUSER" -d "$SPRING_DB" \
+                < scripts/migration/spring-schema.sql > /dev/null
+        fi
+        docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U "$PGUSER" -d "$SPRING_DB" < "$DUMP" > /dev/null
     fi
     # El volcado está en el mismo servidor que Odoo
     export SPRING_DB_HOST=db SPRING_DB_PORT=5432 SPRING_DB_USER="$PGUSER" SPRING_DB_PASSWORD="$POSTGRES_PASSWORD"
