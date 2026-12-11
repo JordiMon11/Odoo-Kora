@@ -96,16 +96,32 @@ def order_data(order, with_items=True, with_customer=True):
         "total": order.amount_total,
         "status": order.kora_status or "PENDING",
         "deliveryDays": order.kora_delivery_days or 7,
-        "items": [order_item_data(line) for line in order.order_line if not line.display_type] if with_items else None,
+        "items": [order_item_data(line) for line in order.kora_product_lines()] if with_items else None,
         "userName": (user.name or partner.name or "") if with_customer else "",
         "userEmail": (user.login or partner.email or "") if with_customer else "",
         "userAddress": (order.kora_shipping_address or partner.street or "") if with_customer else "",
+        **promo_fields(order),
+    }
+
+
+def promo_fields(order):
+    """Campos de promoción que la web ya tiene en su tipo Order (api/order/route.ts)."""
+    promo = order.kora_promotion_id
+    if not promo or not order.kora_discount:
+        return {}
+    return {
+        "promoCode": promo.code,
+        "promoDescription": opt(promo.description),
+        "promoDiscountType": promo.discount_type,
+        "promoDiscountValue": promo.discount_value,
+        "promoSaving": round(order.kora_discount, 2),
     }
 
 
 def review_data(review):
     return {
         "id": review.id,
+        "userId": review.user_id.id,
         "userName": review.user_id.name,
         "rating": review.rating,
         "comment": opt(review.comment),

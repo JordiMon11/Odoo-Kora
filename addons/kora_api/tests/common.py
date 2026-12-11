@@ -13,6 +13,7 @@ class KoraApiCase(HttpCase):
         super().setUpClass()
         cls.env["ir.config_parameter"].sudo().set_param("kora.jwt_secret", "secreto-de-pruebas-kora")
         cls.env["ir.config_parameter"].sudo().set_param("kora.stripe_secret_key", "")
+        cls.env["ir.config_parameter"].sudo().set_param("kora.rate_limit", "0")
         cls.env["res.company"]._kora_setup_currency()
         Users = cls.env["res.users"]
         cls.customer = Users.kora_create_customer("Ana", "ana_test", "ana@kora-tests.local", PASSWORD)

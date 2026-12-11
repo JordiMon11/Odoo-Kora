@@ -65,8 +65,24 @@ Varios a la vez: `./scripts/update-module.sh kora_api,sale_management`.
 Se ejecutan en una base de datos temporal (`<ODOO_DB>_test`) que se borra al terminar, así que no tocan tus datos. Busca al final de la salida:
 
 ```
-0 failed, 0 error(s) of 38 tests
+0 failed, 0 error(s) of 54 tests
 ```
+
+## Pagos con Stripe en local
+
+```bash
+./scripts/stripe-webhook.sh
+```
+
+Reenvía los eventos de Stripe a Odoo y guarda el secreto del webhook. Detalle en [11 - Stripe](11-stripe.md).
+
+## Importar datos de Spring
+
+```bash
+./scripts/migrate-spring.sh
+```
+
+Lee la base de datos de Spring definida en `SPRING_DB_*`. Se puede repetir sin duplicar. Detalle en [12 - Migración de datos](12-migracion-datos.md).
 
 ## Correos
 

@@ -63,6 +63,16 @@ def get_config(key, default=""):
     return request.env["ir.config_parameter"].sudo().get_param(f"kora.{key}", default) or default
 
 
+def rate_limit(action, email=None):
+    """Corta con 429 si la IP o el email superan los intentos permitidos para esta acción."""
+    ip = request.httprequest.remote_addr or "unknown"
+    keys = [f"ip:{ip}"]
+    if email:
+        keys.append(f"email:{str(email).strip().lower()}")
+    if not request.env["kora.rate.limit"].sudo().kora_hit(action, keys):
+        raise KoraApiError(429, "Demasiados intentos. Espera unos minutos y vuelve a intentarlo.")
+
+
 def issue_token(user):
     """Genera el JWT con los mismos claims que el backend Spring."""
     claims = {

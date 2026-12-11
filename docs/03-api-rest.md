@@ -100,7 +100,7 @@ Usuario:
 | POST | `/products/{id}/images` | Admin | Subir imágenes (`multipart/form-data`, campo `files`) |
 | DELETE | `/products/{id}/images` | Admin | Quitar imagen `{url}` |
 | PUT | `/products/{id}/images/order` | Admin | Reordenar `{images: [url, ...]}` |
-| GET | `/products/{id}/reviews` | Público | Reseñas |
+| GET | `/products/{id}/reviews` | Público | Reseñas `{id, userId, userName, rating, comment, createdAt}` (`userId` es nuevo, para que la web muestre el botón de borrar al autor) |
 | POST | `/products/{id}/reviews` | Usuario | Crear o actualizar la reseña propia `{rating 1-5, comment}` |
 | DELETE | `/reviews/{id}` | Usuario (autor) o Admin | Borrar reseña |
 
@@ -151,16 +151,24 @@ La cantidad está limitada por el stock disponible. `status`: `ACTIVE`, `PAID`, 
 | GET | `/orders?year=` | Usuario | Pedidos del usuario |
 | GET | `/orders/{id}` | Usuario | Pedido propio |
 
-Flujo: bolsa → `create-payment-intent` → el frontend confirma el pago con Stripe → `from-bag` (y/o webhook). Si `STRIPE_SECRET_KEY` está definida, `from-bag` verifica en Stripe que el pago está `succeeded` (si no, `402`). Llamar a `from-bag` varias veces, o que llegue también el webhook, devuelve siempre el mismo pedido.
+Flujo: bolsa → `create-payment-intent` → el frontend confirma el pago con Stripe → `from-bag` (y/o webhook). Si `STRIPE_SECRET_KEY` está definida, `from-bag` verifica en Stripe que el pago está `succeeded` y que el importe cobrado es el de la bolsa con su descuento (si no, `402`). Llamar a `from-bag` varias veces, o que llegue también el webhook, devuelve siempre el mismo pedido.
+
+`create-payment-intent` cobra el total menos el código promocional guardado en la bolsa. Si la bolsa ya tiene un PaymentIntent sin pagar, lo reutiliza (y ajusta el importe) en vez de crear otro. Mínimo 0,50 € (`400`). Detalle en [11 - Stripe](11-stripe.md).
+
+El pedido se numera `KOR-` + ID con 6 cifras (`KOR-000021`), igual en la web, los correos, la factura y Odoo.
 
 ```json
 {
   "id": 21, "date": "2026-12-04T13:30:22", "total": 159.9, "status": "PENDING", "deliveryDays": 7,
   "items": [{ "id": 30, "productName": "Zapatilla Nube", "productImage": "https://...", "sizeName": "40",
               "quantity": 2, "unitPrice": 79.95, "subtotal": 159.9 }],
-  "userName": "Ana", "userEmail": "ana@example.com", "userAddress": "Calle 1"
+  "userName": "Ana", "userEmail": "ana@example.com", "userAddress": "Calle 1",
+  "promoCode": "VERANO10", "promoDescription": "10%", "promoDiscountType": "PERCENTAGE",
+  "promoDiscountValue": 10, "promoSaving": 17.77
 }
 ```
+
+Los campos `promo*` solo aparecen si el pedido tiene descuento.
 
 `status`: `PENDING`, `SHIPPED`, `IN_TRANSIT`, `DELIVERED`.
 
@@ -182,7 +190,8 @@ Flujo: bolsa → `create-payment-intent` → el frontend confirma el pago con St
 | PUT | `/api/promotions/{id}` | Admin | Modificar |
 | DELETE | `/api/promotions/{id}` | Admin | Borrar |
 | PATCH | `/api/promotions/{id}/toggle` | Admin | Activar / desactivar |
-| POST | `/api/promotions/apply` | Público | Validar `{code, orderTotal}` |
+| POST | `/api/promotions/apply` | Público | Validar `{code, orderTotal}`. Con `bagId` además guarda el código en la bolsa y ajusta el cobro de Stripe |
+| POST | `/api/promotions/remove` | Público | Quitar el código de la bolsa `{bagId}` |
 
 ```json
 {
@@ -192,7 +201,9 @@ Flujo: bolsa → `create-payment-intent` → el frontend confirma el pago con St
 }
 ```
 
-`discountType`: `PERCENTAGE` o `FIXED`. El código se guarda en mayúsculas y se busca sin distinguir mayúsculas. `apply` devuelve `{valid, code, description, discountType, discountValue, discount, newTotal}`.
+`discountType`: `PERCENTAGE` o `FIXED`. El código se guarda en mayúsculas y se busca sin distinguir mayúsculas. `apply` devuelve `{valid, code, description, discountType, discountValue, discount, newTotal}`. Al crear el pedido se suma un uso (`currentUses`).
+
+Límite de intentos (`429`): login 10 cada 15 min, `check-email` 30 cada 15 min, envío de código 2FA 5 cada 15 min, verificación 10 cada 15 min y recuperar contraseña 5 por hora, por IP y por email. El código 2FA deja de valer tras 5 intentos fallidos.
 
 ## Administración
 

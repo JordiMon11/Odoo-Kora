@@ -23,6 +23,25 @@ Prioridades:
 | **P3 - Media** | Mejora funcional o de mantenimiento |
 | **P4 - Baja** | Opcional |
 
+## Estado a 11 de diciembre de 2026
+
+| Tarea | Estado | Dónde |
+|---|---|---|
+| O1 Factura PDF | Hecho | `report/kora_invoice.xml`, adjunta en el correo de confirmación |
+| O2 Correo de ayuda | Hecho | `KORA_MAIL_FROM`, `KORA_HELP_EMAIL`, pie de todas las plantillas |
+| O3 Número `KOR-000012` | Hecho | `sale_order.py` |
+| O4 Intentos del 2FA | Hecho | 5 fallos anulan el código |
+| O5 Límite de peticiones | Hecho | `kora.rate.limit`, `KORA_RATE_LIMIT` |
+| O6 Promociones en el cobro | Hecho | Bolsa, PaymentIntent, línea de descuento, `currentUses` |
+| O7, O8 Cloudinary | Hecho (opcional) | Se activa con `CLOUDINARY_*`; sin claves, en Odoo |
+| O9 `check-email` | Aceptado | Necesario para la web; limitado por O5 |
+| O10 Impuestos | Sin cambios | Precios con IVA incluido, como Spring; la factura desglosa el 21 % |
+| O11 Inventario | Sin cambios | Se mantiene el stock por talla de Spring |
+| F1-F7 Frontend | Hecho | `frontend/kora-frontend-odoo.patch` (falta aplicarlo en el repositorio de la web) |
+| P2, P3, P7 Datos, contraseñas, imágenes | Hecho | `scripts/migrate-spring.sh`, [12 - Migración de datos](12-migracion-datos.md) (falta el volcado real) |
+| P4 Prueba completa | Hecho en local | Web + Odoo + correos; Stripe sin claves reales |
+| P1, P5, P6 Servidor, Stripe live, Gmail | Pendiente | Necesitan cuentas y claves: [06 - Producción](06-produccion.md), [11 - Stripe](11-stripe.md) |
+
 ## 2. Lista de tareas
 
 ### 2.1 Backend Odoo (`kora_api`)
@@ -146,7 +165,7 @@ No se usó la web publicada: todo se obtuvo del código fuente.
 ### 4.4 Cómo se aplicaron y verificaron
 
 1. **Instalación real**: Odoo 19 + PostgreSQL 17 + Mailpit con `docker compose`, igual que en tu equipo.
-2. **Pruebas automáticas**: 38 pruebas en una base de datos temporal (`./scripts/test.sh`). Comprueban rutas, JSON, permisos, stock, pedidos y firmas.
+2. **Pruebas automáticas**: 38 pruebas (54 desde la versión 3.0.0) en una base de datos temporal (`./scripts/test.sh`). Comprueban rutas, JSON, permisos, stock, pedidos y firmas.
 3. **Pruebas manuales** con `curl` contra `http://localhost:8069` de todos los grupos de endpoints, con los 6 correos revisados en Mailpit.
 4. **Instalación limpia** en una base de datos vacía para comprobar el primer arranque.
 

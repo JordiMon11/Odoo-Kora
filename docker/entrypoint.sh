@@ -53,9 +53,15 @@ mapping = {
     "kora.stripe_webhook_secret": "STRIPE_WEBHOOK_SECRET",
     "kora.admin_setup_secret": "KORA_ADMIN_SETUP_SECRET",
     "kora.oauth_secret": "KORA_OAUTH_SECRET",
+    "kora.help_email": "KORA_HELP_EMAIL",
+    "kora.rate_limit": "KORA_RATE_LIMIT",
+    "kora.cloudinary_cloud_name": "CLOUDINARY_CLOUD_NAME",
+    "kora.cloudinary_api_key": "CLOUDINARY_API_KEY",
+    "kora.cloudinary_api_secret": "CLOUDINARY_API_SECRET",
 }
+defaults = {"kora.help_email": "koramailhelp@gmail.com", "kora.rate_limit": "1"}
 for key, var in mapping.items():
-    params.set_param(key, os.environ.get(var, ""))
+    params.set_param(key, os.environ.get(var) or defaults.get(key, ""))
 
 jwt_secret = os.environ.get("KORA_JWT_SECRET") or params.get_param("kora.jwt_secret") or secrets.token_urlsafe(48)
 params.set_param("kora.jwt_secret", jwt_secret)

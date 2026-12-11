@@ -34,11 +34,18 @@ Se copian a los parámetros del sistema de Odoo (`ir.config_parameter`, claves `
 | `KORA_PUBLIC_URL` | `http://localhost:8069` | URL pública de Odoo. Se usa en las URLs de las imágenes subidas |
 | `KORA_FRONTEND_URL` | `http://localhost:3000` | Origen permitido por CORS y base del enlace de restablecer contraseña |
 | `KORA_JWT_SECRET` | generada | Clave de firma de los JWT. Si está vacía se genera una al instalar y se conserva en la BD |
-| `KORA_MAIL_FROM` | `KORA <no-reply@kora.local>` | Remitente de los correos |
+| `KORA_MAIL_FROM` | `KORA <koramailhelp@gmail.com>` | Remitente de los correos. Ponlo entre comillas en `.env` por los signos `< >` |
+| `KORA_HELP_EMAIL` | `koramailhelp@gmail.com` | Correo de ayuda del pie de los correos y de la factura |
+| `KORA_RATE_LIMIT` | `1` | Límite de intentos en login, 2FA y recuperar contraseña. `0` lo desactiva |
 | `KORA_ADMIN_SETUP_SECRET` | vacío | Secreto de `/api/admin/promote`. Vacío: endpoint desactivado |
 | `KORA_OAUTH_SECRET` | vacío | Si se define, `/auth/oauth-login` exige la cabecera `X-Kora-OAuth-Secret` con este valor |
 | `STRIPE_SECRET_KEY` | vacío | Clave secreta de Stripe. Vacío: pagos desactivados y los pedidos no exigen pago |
-| `STRIPE_WEBHOOK_SECRET` | vacío | Secreto de firma del webhook `/stripe/webhook` |
+| `STRIPE_WEBHOOK_SECRET` | vacío | Secreto de firma del webhook `/stripe/webhook`. En local: `./scripts/stripe-webhook.sh` |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | vacío | Con las tres, las fotos subidas desde el panel van a Cloudinary (como Spring en producción) y se borran de allí al quitarlas. Vacío: se guardan en Odoo |
+| `ODOO_PROXY_MODE` | `False` | `True` detrás de Nginx: Odoo lee la IP real del cliente (necesario para el límite de intentos) |
+| `SPRING_DB_*` | ver `.env.example` | Base de datos de Spring para `./scripts/migrate-spring.sh` ([12 - Migración](12-migracion-datos.md)) |
+
+Guía completa de Stripe: [11 - Stripe](11-stripe.md).
 
 ### Correo saliente
 

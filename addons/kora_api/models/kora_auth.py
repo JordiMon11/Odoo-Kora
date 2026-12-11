@@ -5,6 +5,7 @@ from datetime import timedelta
 from odoo import api, fields, models
 
 TWO_FACTOR_MINUTES = 10
+TWO_FACTOR_MAX_ATTEMPTS = 5
 RESET_TOKEN_MINUTES = 30
 
 
@@ -17,6 +18,7 @@ class KoraTwoFactorCode(models.Model):
     code = fields.Char(required=True)
     expires_at = fields.Datetime(required=True)
     used = fields.Boolean(default=False)
+    attempts = fields.Integer("Intentos fallidos", default=0)
 
     @api.model
     def kora_generate(self, email):
@@ -35,7 +37,13 @@ class KoraTwoFactorCode(models.Model):
             ("used", "=", False),
             ("expires_at", ">", fields.Datetime.now()),
         ], limit=1)
-        if not record or not code or not secrets.compare_digest(record.code, str(code)):
+        if not record:
+            return False
+        if not code or not secrets.compare_digest(record.code, str(code)):
+            # Tras 5 fallos el código deja de valer y hay que pedir otro
+            record.attempts += 1
+            if record.attempts >= TWO_FACTOR_MAX_ATTEMPTS:
+                record.used = True
             return False
         record.used = True
         return True

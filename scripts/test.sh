@@ -2,7 +2,7 @@
 # Ejecuta las pruebas de un módulo en una base de datos temporal. Uso: ./scripts/test.sh [modulo]
 set -e
 cd "$(dirname "$0")/.."
-source .env
+source scripts/_env.sh
 
 MODULE="${1:-kora_api}"
 TEST_DB="${ODOO_DB:-kora}_test"

@@ -16,6 +16,32 @@
             <field name="interval_type">minutes</field>
             <field name="active" eval="True"/>
         </record>
+
+        <record id="ir_cron_rate_limit_cleanup" model="ir.cron">
+            <field name="name">Kora: limpiar el registro de intentos</field>
+            <field name="model_id" ref="model_kora_rate_limit"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_cleanup()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="active" eval="True"/>
+        </record>
+
+        <!-- Producto interno para la línea de descuento de los códigos promocionales -->
+        <record id="product_kora_discount" model="product.template">
+            <field name="name">Descuento promocional KORA</field>
+            <field name="type">service</field>
+            <field name="list_price">0</field>
+            <field name="sale_ok" eval="True"/>
+            <field name="purchase_ok" eval="False"/>
+            <field name="kora_published" eval="False"/>
+            <field name="taxes_id" eval="[(5, 0, 0)]"/>
+        </record>
+
+        <record id="config_help_email" model="ir.config_parameter">
+            <field name="key">kora.help_email</field>
+            <field name="value">koramailhelp@gmail.com</field>
+        </record>
     </data>
 
     <function model="res.company" name="_kora_setup_currency"/>

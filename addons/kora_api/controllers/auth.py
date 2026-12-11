@@ -8,7 +8,9 @@ from odoo import fields, http
 from odoo.http import request
 
 from .serializers import user_data
-from .utils import KoraApiError, get_config, get_json_body, issue_token, json_response, kora_route
+from .utils import (
+    KoraApiError, get_config, get_json_body, issue_token, json_error, json_response, kora_route, rate_limit,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -31,6 +33,7 @@ class KoraAuthController(http.Controller):
     @kora_route("/auth/check-email", ["POST"])
     def check_email(self):
         email = _require_email(get_json_body())
+        rate_limit("check_email")
         return json_response({"nextStep": "LOGIN" if _users().kora_find_by_email(email) else "REGISTER"})
 
     @kora_route("/auth/check-username", ["POST"])
@@ -59,6 +62,7 @@ class KoraAuthController(http.Controller):
     @kora_route("/auth/login", ["POST"])
     def login(self):
         body = get_json_body()
+        rate_limit("login", body.get("email"))
         user = _users().kora_find_by_email(body.get("email"))
         if not user or not user.active or not user.kora_check_password(body.get("password")):
             raise KoraApiError(401, "Credenciales incorrectas")
@@ -100,7 +104,9 @@ class KoraAuthController(http.Controller):
 
     @kora_route("/auth/forgot-password", ["POST"])
     def forgot_password(self):
-        user = _users().kora_find_by_email(get_json_body().get("email"))
+        email = get_json_body().get("email")
+        rate_limit("forgot_password", email)
+        user = _users().kora_find_by_email(email)
         if user and user.active:
             token = request.env["kora.password.reset.token"].sudo().create({"user_id": user.id})
             request.env.ref("kora_api.mail_template_password_reset").sudo().send_mail(token.id, force_send=True)
@@ -126,6 +132,7 @@ class KoraAuthController(http.Controller):
     @kora_route(["/auth/2fa/send", "/auth/2fa/resend"], ["POST"])
     def two_factor_send(self):
         email = _require_email(get_json_body())
+        rate_limit("2fa_send", email)
         if not _users().kora_find_by_email(email):
             raise KoraApiError(404, "Usuario no encontrado")
         code = request.env["kora.two.factor.code"].kora_generate(email)
@@ -142,8 +149,10 @@ class KoraAuthController(http.Controller):
     def two_factor_verify(self):
         body = get_json_body()
         email = (body.get("email") or "").strip().lower()
+        rate_limit("2fa_verify", email)
         if not request.env["kora.two.factor.code"].kora_validate(email, body.get("code")):
-            raise KoraApiError(401, "Código inválido o expirado")
+            # Sin excepción: así se guarda el intento fallido (tras 5 el código caduca)
+            return json_error("Código inválido o expirado", 401)
         user = _users().kora_find_by_email(email)
         if not user:
             raise KoraApiError(404, "Usuario no encontrado")

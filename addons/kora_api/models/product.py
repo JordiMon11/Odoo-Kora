@@ -12,6 +12,7 @@ class ProductTemplate(models.Model):
     kora_gender = fields.Selection(GENDERS, string="Género")
     kora_image_ids = fields.One2many("kora.product.image", "product_tmpl_id", string="Imágenes Kora")
     kora_review_ids = fields.One2many("kora.review", "product_tmpl_id", string="Reseñas")
+    kora_legacy_id = fields.Integer("ID en Spring", copy=False, index=True, readonly=True)
 
     def kora_image_urls(self):
         self.ensure_one()

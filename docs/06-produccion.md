@@ -133,9 +133,12 @@ El módulo `kora_api` ya envía las cabeceras CORS para el origen de `KORA_FRONT
 ```dotenv
 KORA_PUBLIC_URL=https://api.tudominio.com
 KORA_FRONTEND_URL=https://tudominio.com
-KORA_MAIL_FROM=KORA <no-reply@tudominio.com>
+KORA_MAIL_FROM="KORA <koramailhelp@gmail.com>"
 KORA_OAUTH_SECRET=<cadena larga aleatoria>
+ODOO_PROXY_MODE=True
 ```
+
+- `ODOO_PROXY_MODE=True`: con Nginx delante, para que Odoo vea la IP real del cliente. Sin esto el límite de intentos contaría a todos los clientes como una sola IP.
 
 - `KORA_JWT_SECRET`: déjala vacía (se genera una) o pon una cadena aleatoria de 48+ caracteres. Cambiarla invalida todas las sesiones.
 - `KORA_OAUTH_SECRET`: el frontend debe enviarla en la cabecera `X-Kora-OAuth-Secret` al llamar a `/auth/oauth-login` desde el servidor de NextAuth. Sin ella cualquiera podría iniciar sesión como cualquier email.
@@ -143,7 +146,17 @@ KORA_OAUTH_SECRET=<cadena larga aleatoria>
 
 ## 6. Correo real
 
-Sustituye Mailpit por un proveedor SMTP (Brevo, Mailgun, Amazon SES, Gmail con contraseña de aplicación...):
+Con Gmail (`koramailhelp@gmail.com`, como Spring): activa la verificación en dos pasos en esa cuenta y crea una **contraseña de aplicación** (Cuenta de Google > Seguridad > Contraseñas de aplicaciones).
+
+```dotenv
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=koramailhelp@gmail.com
+SMTP_PASSWORD=<contraseña de aplicación>
+SMTP_SSL=True
+```
+
+Gmail permite unos 500 envíos al día. Para más volumen, otro proveedor SMTP (Brevo, Mailgun, Amazon SES...):
 
 ```dotenv
 SMTP_HOST=smtp-relay.brevo.com
@@ -162,7 +175,11 @@ Puedes quitar el servicio `mailpit` de `docker-compose.yml` (y de `depends_on`).
 3. Copia su secreto de firma a `STRIPE_WEBHOOK_SECRET`.
 4. `docker compose up -d`.
 
-Con la clave definida, `/orders/from-bag/{bagId}` comprueba en Stripe que el pago está completado antes de crear el pedido.
+Con la clave definida, `/orders/from-bag/{bagId}` comprueba en Stripe que el pago está completado y por el importe correcto antes de crear el pedido. Guía completa: [11 - Stripe](11-stripe.md).
+
+## 7b. Imágenes en Cloudinary (opcional)
+
+Para guardar las fotos nuevas en Cloudinary, como hacía Spring en producción, rellena `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET` (Cloudinary > Settings > API Keys) y reinicia. Sin ellas las fotos se guardan en Odoo y entran en las copias de seguridad.
 
 ## 8. Copias de seguridad
 
@@ -180,4 +197,6 @@ Con la clave definida, `/orders/from-bag/{bagId}` comprueba en Stripe que el pag
 - [ ] `KORA_PUBLIC_URL`, `KORA_FRONTEND_URL` y `KORA_OAUTH_SECRET` definidos
 - [ ] SMTP real configurado
 - [ ] Stripe en modo live con webhook firmado
+- [ ] `ODOO_PROXY_MODE=True`
+- [ ] Datos de Spring importados ([12 - Migración](12-migracion-datos.md))
 - [ ] Cortafuegos con solo los puertos 22, 80 y 443 abiertos

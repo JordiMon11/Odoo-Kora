@@ -4,6 +4,14 @@ Pasos para dejar Kora funcionando solo con Odoo, a partir del código actual de 
 
 Esquemas: [09 - Esquemas](09-esquemas.md). Lista completa de problemas: [08 - Plan de corrección](08-plan-de-correccion.md).
 
+## Estado
+
+Las fases 1, 2, 3 y 4 están hechas con las opciones recomendadas (D1 A, D2 A, D3 A, D4 A, D5 A con Cloudinary opcional, D7 A, D9 A). Las fases 1-4 ya no requieren trabajo de código:
+
+- Fase 2: aplicar `frontend/kora-frontend-odoo.patch` en el repositorio de la web ([instrucciones](../frontend/README.md)).
+- Fase 4: ejecutar `./scripts/migrate-spring.sh` con el volcado de Spring ([12 - Migración de datos](12-migracion-datos.md)).
+- Fase 5: servidor, Gmail y Stripe con claves reales ([06](06-produccion.md), [11](11-stripe.md)).
+
 ## Decisiones
 
 Marca una opción en cada fila antes de empezar la fase correspondiente.

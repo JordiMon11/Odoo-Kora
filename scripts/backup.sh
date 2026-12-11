@@ -3,7 +3,7 @@
 # Resultado: backups/AAAA-MM-DD_HHMMSS/{db.dump,filestore.tar.gz}
 set -e
 cd "$(dirname "$0")/.."
-source .env
+source scripts/_env.sh
 
 DB="${ODOO_DB:-kora}"
 DEST="backups/$(date +%Y-%m-%d_%H%M%S)"

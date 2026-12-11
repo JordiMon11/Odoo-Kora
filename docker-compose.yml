@@ -16,10 +16,21 @@ x-odoo-common: &odoo-common
     ODOO_LANG: ${ODOO_LANG:-es_ES}
     ODOO_MODULES: ${ODOO_MODULES:-kora_api}
     ODOO_UPDATE_MODULES: ${ODOO_UPDATE_MODULES-kora_api}
+    ODOO_PROXY_MODE: ${ODOO_PROXY_MODE:-False}
     KORA_PUBLIC_URL: ${KORA_PUBLIC_URL:-http://localhost:8069}
     KORA_FRONTEND_URL: ${KORA_FRONTEND_URL:-http://localhost:3000}
     KORA_JWT_SECRET: ${KORA_JWT_SECRET:-}
-    KORA_MAIL_FROM: ${KORA_MAIL_FROM:-KORA <no-reply@kora.local>}
+    KORA_MAIL_FROM: ${KORA_MAIL_FROM:-KORA <koramailhelp@gmail.com>}
+    KORA_HELP_EMAIL: ${KORA_HELP_EMAIL:-koramailhelp@gmail.com}
+    KORA_RATE_LIMIT: ${KORA_RATE_LIMIT:-1}
+    CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+    CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+    CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+    SPRING_DB_HOST: ${SPRING_DB_HOST:-db}
+    SPRING_DB_PORT: ${SPRING_DB_PORT:-5432}
+    SPRING_DB_NAME: ${SPRING_DB_NAME:-kora_spring}
+    SPRING_DB_USER: ${SPRING_DB_USER:-}
+    SPRING_DB_PASSWORD: ${SPRING_DB_PASSWORD:-}
     KORA_ADMIN_SETUP_SECRET: ${KORA_ADMIN_SETUP_SECRET:-}
     KORA_OAUTH_SECRET: ${KORA_OAUTH_SECRET:-}
     STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
@@ -32,6 +43,7 @@ x-odoo-common: &odoo-common
   volumes:
     - ./config/odoo.conf:/opt/kora/odoo.conf.template:ro
     - ./docker/entrypoint.sh:/opt/kora/entrypoint.sh:ro
+    - ./scripts/migration:/opt/kora/migration:ro
     - ./addons:/mnt/extra-addons
     - odoo-data:/var/lib/odoo
 
@@ -84,6 +96,18 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+
+  # Stripe CLI (opcional): reenvía los webhooks de Stripe en modo test a Odoo en local.
+  # Arranque: docker compose --profile stripe up -d
+  stripe-cli:
+    image: stripe/stripe-cli:latest
+    profiles: ["stripe"]
+    restart: unless-stopped
+    command: ["listen", "--forward-to", "http://odoo:8069/stripe/webhook", "--events", "payment_intent.succeeded"]
+    environment:
+      STRIPE_API_KEY: ${STRIPE_SECRET_KEY:-}
+    depends_on:
+      - odoo
 
 volumes:
   db-data:

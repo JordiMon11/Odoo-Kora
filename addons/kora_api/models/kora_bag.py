@@ -29,13 +29,31 @@ class KoraBag(models.Model):
     stripe_payment_intent = fields.Char("PaymentIntent de Stripe", copy=False, index=True)
     order_id = fields.Many2one("sale.order", string="Pedido", copy=False, readonly=True)
     amount_total = fields.Float("Total", compute="_compute_amount_total")
+    promotion_id = fields.Many2one("kora.promotion", string="Código promocional", ondelete="set null")
+    discount_amount = fields.Float("Descuento", compute="_compute_amount_total")
+    amount_due = fields.Float("A pagar", compute="_compute_amount_total")
 
     _uuid_unique = models.Constraint("UNIQUE(uuid)", "El identificador de la bolsa debe ser único.")
 
-    @api.depends("line_ids.quantity", "line_ids.product_id.lst_price")
+    @api.depends("line_ids.quantity", "line_ids.product_id.lst_price", "promotion_id")
     def _compute_amount_total(self):
         for bag in self:
-            bag.amount_total = sum(line.product_id.lst_price * line.quantity for line in bag.line_ids)
+            total = sum(line.product_id.lst_price * line.quantity for line in bag.line_ids)
+            bag.amount_total = total
+            bag.discount_amount = bag._kora_discount_for(total)
+            bag.amount_due = round(total - bag.discount_amount, 2)
+
+    def _kora_discount_for(self, total, force=False):
+        """Descuento del código guardado en la bolsa. 0 si ya no es válido o no llega al mínimo.
+
+        force=True no mira fechas ni usos: sirve para un pago ya hecho con el código cuando era válido.
+        """
+        promo = self.promotion_id
+        if not promo or not total or not (force or promo.is_valid):
+            return 0.0
+        if promo.min_order_amount and total < promo.min_order_amount:
+            return 0.0
+        return round(promo.kora_compute_discount(total), 2)
 
     @api.model
     def kora_get(self, bag_uuid):
@@ -86,7 +104,17 @@ class KoraBag(models.Model):
 
     def kora_amount_cents(self):
         self.ensure_one()
-        return round(self.amount_total * 100)
+        return round(self.amount_due * 100)
+
+    def kora_discount_for_payment(self, amount_cents):
+        """Descuento que corresponde a un pago recibido, o None si el importe no cuadra con la bolsa."""
+        self.ensure_one()
+        if amount_cents == self.kora_amount_cents():
+            return self.discount_amount
+        forced = self._kora_discount_for(self.amount_total, force=True)
+        if forced and amount_cents == round((self.amount_total - forced) * 100):
+            return forced
+        return None
 
     @api.model
     def _cron_expire_bags(self):

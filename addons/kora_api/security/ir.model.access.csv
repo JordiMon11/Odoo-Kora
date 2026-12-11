@@ -12,3 +12,4 @@ access_kora_promotion_user,kora.promotion.user,model_kora_promotion,base.group_u
 access_kora_contact_report_user,kora.contact.report.user,model_kora_contact_report,base.group_user,1,1,1,1
 access_kora_two_factor_code_system,kora.two.factor.code.system,model_kora_two_factor_code,base.group_system,1,1,1,1
 access_kora_password_reset_token_system,kora.password.reset.token.system,model_kora_password_reset_token,base.group_system,1,1,1,1
+access_kora_rate_limit_system,kora.rate.limit.system,model_kora_rate_limit,base.group_system,1,1,1,1

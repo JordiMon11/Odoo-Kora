@@ -3,7 +3,7 @@
 # Atención: sustituye la base de datos actual.
 set -e
 cd "$(dirname "$0")/.."
-source .env
+source scripts/_env.sh
 
 SRC="$1"
 DB="${ODOO_DB:-kora}"

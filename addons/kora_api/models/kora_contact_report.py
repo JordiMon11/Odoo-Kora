@@ -17,6 +17,7 @@ class KoraContactReport(models.Model):
     status = fields.Selection(REPORT_STATES, string="Estado", default="PENDING", required=True)
     admin_reply = fields.Text("Respuesta")
     replied_at = fields.Datetime("Respondido el")
+    kora_legacy_id = fields.Integer("ID en Spring", copy=False, index=True, readonly=True)
 
     def kora_reply(self, reply):
         self.ensure_one()

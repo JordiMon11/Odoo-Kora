@@ -2,7 +2,7 @@
 # Actualiza uno o varios módulos tras cambiar su código. Uso: ./scripts/update-module.sh kora_api
 set -e
 cd "$(dirname "$0")/.."
-source .env
+source scripts/_env.sh
 
 MODULES="${1:-kora_api}"
 

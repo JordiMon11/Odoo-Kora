@@ -65,6 +65,7 @@ class TestCatalog(KoraApiCase):
         self.assertEqual(first["id"], second["id"])
         reviews = self.call("GET", path).json()
         self.assertEqual([(r["rating"], r["userName"]) for r in reviews], [(4, "Ana")])
+        self.assertTrue(reviews[0]["userId"])
         self.assertEqual(self.call("DELETE", f"/reviews/{first['id']}", user=self.admin).status_code, 204)
 
     def test_wishlist(self):

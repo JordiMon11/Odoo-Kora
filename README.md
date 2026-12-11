@@ -26,9 +26,12 @@ El módulo `kora_api` sustituye al backend Spring Boot anterior con las mismas r
 | Base de datos | PostgreSQL 17 |
 | Arranque | Automático: crea la BD, instala módulos e idioma, fija la contraseña de admin |
 | Seguridad | Gestor de bases de datos desactivado, contraseñas en `.env` fuera de Git |
-| API | Módulo `kora_api`: 58 endpoints de la tienda con JWT, compatibles con el backend Spring |
-| Pagos | Stripe (PaymentIntent y webhook firmado) |
-| Correo | Plantillas de Odoo; Mailpit como bandeja de pruebas en desarrollo |
+| API | Módulo `kora_api`: los 58 endpoints de Spring con JWT y el mismo JSON, más `/api/promotions/remove` |
+| Pagos | Stripe (PaymentIntent y webhook firmado), con el descuento de la promoción aplicado al cobro |
+| Correo | Los 6 correos de Spring con su diseño, factura PDF adjunta y número `KOR-000012`; Mailpit en desarrollo |
+| Seguridad de acceso | Límite de intentos en login, 2FA y recuperar contraseña; código 2FA anulado tras 5 fallos |
+| Imágenes | En Odoo, o en Cloudinary si se configuran sus claves |
+| Migración | Importación desde la base de datos de Spring conservando IDs y contraseñas |
 | Operación | Scripts de copia de seguridad, restauración, pruebas y actualización |
 
 ## Requisitos
@@ -76,8 +79,9 @@ Odoo-Kora/
 │   └── kora_api/            API REST de Kora
 │       ├── controllers/     Endpoints HTTP
 │       ├── models/          Datos y reglas de negocio
-│       ├── tools/           JWT y Stripe
+│       ├── tools/           JWT, Stripe, Cloudinary y contraseñas BCrypt
 │       ├── data/            Tallas, tareas programadas y correos
+│       ├── report/          Factura PDF
 │       ├── views/           Menú Kora en Odoo
 │       └── tests/           Pruebas automáticas
 ├── config/
@@ -85,6 +89,7 @@ Odoo-Kora/
 ├── docker/
 │   └── entrypoint.sh        Arranque e inicialización automática
 ├── docs/                    Documentación
+├── frontend/                Parche para conectar la web Next.js a Odoo
 ├── scripts/                 Utilidades de operación
 ├── docker-compose.yml       Definición de servicios
 └── .env.example             Variables de entorno de ejemplo
@@ -122,6 +127,8 @@ Referencia completa: [docs/03-api-rest.md](docs/03-api-rest.md).
 | Consola de Odoo | `./scripts/odoo-shell.sh` |
 | Copia de seguridad | `./scripts/backup.sh` |
 | Restaurar copia | `./scripts/restore.sh backups/<carpeta>` |
+| Probar pagos Stripe en local | `./scripts/stripe-webhook.sh` |
+| Importar datos de Spring | `./scripts/migrate-spring.sh` |
 
 ## Documentación
 
@@ -137,6 +144,9 @@ Referencia completa: [docs/03-api-rest.md](docs/03-api-rest.md).
 | [08 - Plan de corrección](docs/08-plan-de-correccion.md) | Errores pendientes, mejoras, orden de trabajo y cómo se recogieron las API |
 | [09 - Esquemas](docs/09-esquemas.md) | Arquitectura, modelo de datos, flujos de compra y autenticación, estados |
 | [10 - Guía de aplicación](docs/10-guia-de-aplicacion.md) | Fases, opciones de cada decisión y cambios exactos en la web |
+| [11 - Stripe](docs/11-stripe.md) | Formas de integrar Stripe, la aplicada, pruebas en local y producción |
+| [12 - Migración de datos](docs/12-migracion-datos.md) | Pasar usuarios, productos, pedidos y contraseñas de Spring a Odoo |
+| [Frontend](frontend/README.md) | Cómo aplicar los cambios a la web Next.js |
 
 ## Licencia
 

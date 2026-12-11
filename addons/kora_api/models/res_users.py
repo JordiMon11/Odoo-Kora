@@ -4,6 +4,8 @@ import secrets
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessDenied, ValidationError
 
+from ..tools.legacy_password import bcrypt_matches
+
 USERNAME_PATTERN = re.compile(r"^[a-zA-Z0-9_]{3,20}$")
 PASSWORD_PATTERN = re.compile(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{6,}$")
 
@@ -19,6 +21,9 @@ class ResUsers(models.Model):
     )
     kora_photo_url = fields.Char("Foto Kora")
     kora_customer = fields.Boolean("Cliente Kora", help="Usuario creado desde la tienda Kora.")
+    kora_legacy_hash = fields.Char("Contraseña de Spring (BCrypt)", copy=False, groups="base.group_system",
+                                   help="Se usa solo en el primer acceso y después se borra.")
+    kora_legacy_id = fields.Integer("ID en Spring", copy=False, index=True, readonly=True)
 
     _kora_username_unique = models.Constraint(
         "UNIQUE(kora_username)",
@@ -76,6 +81,18 @@ class ResUsers(models.Model):
         except AccessDenied:
             return False
         return True
+
+    def _check_credentials(self, credential, env):
+        """Acepta la contraseña BCrypt de Spring y la convierte al formato de Odoo en el primer acceso."""
+        try:
+            return super()._check_credentials(credential, env)
+        except AccessDenied:
+            user = self.env.user.sudo()
+            password = credential.get("password") if credential.get("type") == "password" else None
+            if not password or not user.kora_legacy_hash or not bcrypt_matches(password, user.kora_legacy_hash):
+                raise
+            user.write({"password": password, "kora_legacy_hash": False})
+            return {"uid": user.id, "auth_method": "password", "mfa": "default"}
 
     def _notify_security_setting_update(self, subject, content, mail_values=None, **kwargs):
         """Los clientes de la tienda reciben el aviso con la plantilla de Kora."""

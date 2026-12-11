@@ -7,6 +7,9 @@ import time
 import requests
 
 STRIPE_API = "https://api.stripe.com/v1"
+MIN_AMOUNT_CENTS = 50  # Stripe no acepta cobros menores de 0,50 €
+# Estados en los que el PaymentIntent aún se puede modificar y reutilizar
+REUSABLE_STATES = ("requires_payment_method", "requires_confirmation", "requires_action")
 WEBHOOK_TOLERANCE = 300
 TIMEOUT = 20
 
@@ -37,6 +40,13 @@ def create_payment_intent(secret_key, amount_cents, currency, metadata):
     for key, value in metadata.items():
         data[f"metadata[{key}]"] = value
     return _request("POST", "/payment_intents", secret_key, data)
+
+
+def update_payment_intent(secret_key, intent_id, amount_cents, metadata=None):
+    data = {"amount": amount_cents}
+    for key, value in (metadata or {}).items():
+        data[f"metadata[{key}]"] = value
+    return _request("POST", f"/payment_intents/{intent_id}", secret_key, data)
 
 
 def retrieve_payment_intent(secret_key, intent_id):
