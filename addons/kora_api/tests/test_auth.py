@@ -1,9 +1,16 @@
 import base64
 import json
+from unittest.mock import patch
 
 from odoo.tests import tagged
 
+from ..tools import images as image_tools
+from ..tools import oauth
 from .common import PASSWORD, KoraApiCase
+
+# Imagen PNG de 1x1 píxel
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 
 
 @tagged("post_install", "-at_install", "kora_api")
@@ -60,10 +67,12 @@ class TestAuth(KoraApiCase):
     def test_profile(self):
         self.assertEqual(self.call("GET", "/users/me", user=self.customer).json()["username"], "ana_test")
         body = {"name": "Ana María", "username": "ana_maria", "email": "ana@kora-tests.local", "address": "Calle 1", "photoURL": "https://x/p.jpg"}
-        data = self.call("PUT", "/users/me", body, user=self.customer).json()
+        with patch.object(image_tools, "download", return_value=(PNG, "p.jpg")):
+            data = self.call("PUT", "/users/me", body, user=self.customer).json()
         self.assertEqual(data["username"], "ana_maria")
         self.assertEqual(data["address"], "Calle 1")
-        self.assertEqual(data["photoUrl"], "https://x/p.jpg")
+        # La foto externa se copia a Odoo y la web recibe la dirección de Odoo
+        self.assertIn(f"/users/{self.customer.id}/photo", data["photoUrl"])
         conflict = self.call("PUT", "/users/me", {"username": "jefa_test"}, user=self.customer)
         self.assertEqual(conflict.status_code, 409)
 
@@ -94,19 +103,107 @@ class TestAuth(KoraApiCase):
         self.assertIn("token", self.call("POST", "/auth/2fa/verify", {"email": "ana@kora-tests.local", "code": code}).json())
         self.assertEqual(self.call("POST", "/auth/2fa/verify", {"email": "ana@kora-tests.local", "code": code}).status_code, 401)
 
-    def test_oauth_login(self):
-        response = self.call("POST", "/auth/oauth-login", {"email": "g@gmail.com", "name": "José Pérez", "photoUrl": "https://x/p.jpg"})
+    # ── Google y Facebook (Odoo comprueba el token con el proveedor) ─────────
+
+    def _fake_provider(self, responses):
+        """Simula las respuestas de Google/Facebook según la URL pedida."""
+        calls = []
+
+        def fake_get(url, params=None, headers=None):
+            calls.append((url, params or {}, headers or {}))
+            for fragment, answer in responses.items():
+                if fragment in url:
+                    if isinstance(answer, Exception):
+                        raise answer
+                    return answer
+            raise AssertionError(url)
+
+        patcher = patch.object(oauth, "_get", side_effect=fake_get)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return calls
+
+    def test_oauth_google(self):
+        self.env["ir.config_parameter"].sudo().set_param("kora.google_client_id", "kora-app.apps.googleusercontent.com")
+        self._fake_provider({
+            "tokeninfo": {"aud": "kora-app.apps.googleusercontent.com", "sub": "123", "email": "G@gmail.com", "email_verified": "true"},
+            "userinfo": {"name": "José Pérez", "picture": ""},
+        })
+        body = {"provider": "google", "accessToken": "ya29.token", "email": "otro@falso.com"}
+        response = self.call("POST", "/auth/oauth-login", body)
+        self.assertEqual(response.status_code, 200, response.text)
         self.assertIn("token", response.json())
         user = self.env["res.users"].kora_find_by_email("g@gmail.com")
         self.assertTrue(user.kora_customer)
-        self.assertTrue(user.kora_username)
+        self.assertEqual(user.name, "José Pérez")
+        self.assertFalse(self.env["res.users"].kora_find_by_email("otro@falso.com"),
+                         "El email lo dice Google, no la petición")
+
+    def test_oauth_google_other_app_rejected(self):
+        self.env["ir.config_parameter"].sudo().set_param("kora.google_client_id", "kora-app.apps.googleusercontent.com")
+        self._fake_provider({
+            "tokeninfo": {"aud": "otra-web.apps.googleusercontent.com", "email": "g@gmail.com", "email_verified": "true"},
+        })
+        response = self.call("POST", "/auth/oauth-login", {"provider": "google", "accessToken": "x"})
+        self.assertEqual(response.status_code, 401)
+
+    def test_oauth_invalid_token(self):
+        self.env["ir.config_parameter"].sudo().set_param("kora.google_client_id", "kora-app")
+        self._fake_provider({"tokeninfo": oauth.OAuthError("El token de acceso no es válido o ha caducado")})
+        self.assertEqual(self.call("POST", "/auth/oauth-login", {"provider": "google", "accessToken": "x"}).status_code, 401)
+
+    def test_oauth_facebook(self):
+        params = self.env["ir.config_parameter"].sudo()
+        params.set_param("kora.facebook_app_id", "999")
+        params.set_param("kora.facebook_app_secret", "fb-secret")
+        calls = self._fake_provider({
+            "debug_token": {"data": {"is_valid": True, "app_id": "999", "user_id": "55"}},
+            "/me": {"id": "55", "name": "Lucía", "email": "lucia@fb.com"},
+        })
+        response = self.call("POST", "/auth/oauth-login", {"provider": "facebook", "accessToken": "EAAB"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue(self.env["res.users"].kora_find_by_email("lucia@fb.com"))
+        me_call = [c for c in calls if c[0].endswith("/me")][0]
+        self.assertIn("appsecret_proof", me_call[1])
+
+    def test_oauth_not_configured_and_bad_requests(self):
+        self.assertEqual(self.call("POST", "/auth/oauth-login", {"provider": "google", "accessToken": "x"}).status_code, 503)
+        self.assertEqual(self.call("POST", "/auth/oauth-login", {"provider": "google"}).status_code, 400)
+        self.assertEqual(self.call("POST", "/auth/oauth-login", {"provider": "twitter", "accessToken": "x"}).status_code, 400)
+        # El formato antiguo (solo email, sin token) ya no permite entrar
+        self.assertEqual(self.call("POST", "/auth/oauth-login", {"email": "g@gmail.com", "name": "G"}).status_code, 400)
 
     def test_oauth_secret(self):
-        self.env["ir.config_parameter"].sudo().set_param("kora.oauth_secret", "s3cr3t")
-        body = {"email": "h@gmail.com", "name": "H"}
+        params = self.env["ir.config_parameter"].sudo()
+        params.set_param("kora.oauth_secret", "s3cr3t")
+        params.set_param("kora.google_client_id", "kora-app")
+        self._fake_provider({
+            "tokeninfo": {"aud": "kora-app", "email": "h@gmail.com", "email_verified": "true"},
+            "userinfo": {"name": "H"},
+        })
+        body = {"provider": "google", "accessToken": "x"}
         self.assertEqual(self.call("POST", "/auth/oauth-login", body).status_code, 403)
         response = self.call("POST", "/auth/oauth-login", body, headers={"X-Kora-OAuth-Secret": "s3cr3t"})
         self.assertEqual(response.status_code, 200)
+
+    # ── foto de perfil en Odoo ──────────────────────────────────────────────
+
+    def test_profile_photo_stored_in_odoo(self):
+        response = self.url_open("/users/me/photo", files={"file": ("yo.png", PNG, "image/png")},
+                                 headers={"Authorization": f"Bearer {self.token(self.customer)}"})
+        self.assertEqual(response.status_code, 200, response.text)
+        url = response.json()["photoUrl"]
+        self.assertIn(f"/users/{self.customer.id}/photo", url)
+        self.assertTrue(self.customer.partner_id.image_1920)
+        photo = self.url_open(url[url.index("/users/"):])
+        self.assertEqual(photo.status_code, 200)
+        self.assertTrue(photo.headers["Content-Type"].startswith("image/"))
+        # Guardar el perfil con la misma URL no cambia la foto
+        self.call("PUT", "/users/me", {"photoURL": url}, user=self.customer)
+        self.assertEqual(self.customer.kora_photo_url, url)
+        bad = self.url_open("/users/me/photo", files={"file": ("a.txt", b"hola", "text/plain")},
+                            headers={"Authorization": f"Bearer {self.token(self.customer)}"})
+        self.assertEqual(bad.status_code, 400)
 
     def test_cors_preflight(self):
         response = self.url_open("/bag/items/1", method="OPTIONS", headers={"Origin": "http://localhost:3000"})

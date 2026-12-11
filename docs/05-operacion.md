@@ -65,7 +65,7 @@ Varios a la vez: `./scripts/update-module.sh kora_api,sale_management`.
 Se ejecutan en una base de datos temporal (`<ODOO_DB>_test`) que se borra al terminar, así que no tocan tus datos. Busca al final de la salida:
 
 ```
-0 failed, 0 error(s) of 54 tests
+0 failed, 0 error(s) of 63 tests
 ```
 
 ## Pagos con Stripe en local
@@ -144,7 +144,11 @@ Cambiar de versión mayor (por ejemplo de 19 a 20) **no** es automático: requie
 | La API responde `403` en rutas de admin | El usuario no tiene **Rol Kora** = Administrador | Cámbialo en Kora > Clientes |
 | El frontend da error de CORS | `KORA_FRONTEND_URL` no coincide con el origen del navegador | Ajusta la variable y `docker compose up -d` |
 | No llegan correos | SMTP mal configurado | Mira Mailpit (desarrollo) o `docker compose logs odoo` |
-| `/checkout/create-payment-intent` responde `503` | Falta `STRIPE_SECRET_KEY` | Defínela en `.env` |
+| La página de pago dice "Stripe no está activado en Odoo" (`503`) | El proveedor Stripe de Odoo no tiene claves o está desactivado | Kora > Configuración > Stripe, o `STRIPE_*` en `.env` y `docker compose up -d` |
+| El pago se hizo pero el pedido no aparece | No llega el webhook y el cliente cerró la página antes de volver | Revisa el webhook ([11 - Stripe](11-stripe.md)). El pedido está en Kora > Cobros > Pagos sin completar; al abrir la transacción Odoo la actualiza |
+| Login con Google o Facebook responde `503` | Falta el ID de Google o de Facebook en Odoo | Ajustes > Kora > Inicio de sesión con redes sociales |
+| Login con Google o Facebook responde `401` | El ID de la web y el de Odoo no son el mismo | Pon el mismo ID de cliente en `.env.local` de la web y en Ajustes > Kora |
+| Un producto tiene fotos externas sin copiar | Se migró o creó con URLs y no se pudo descargar alguna | Abre el producto > pestaña Kora > **Copiar fotos externas a Odoo** |
 | Los pedidos salen en USD | La compañía ya tenía apuntes contables al instalar | Cambia la moneda en Ajustes > Compañías |
 | Los cambios en Python no se ven | Odoo no se ha reiniciado | `docker compose restart odoo` |
 | Los cambios en modelos o vistas no se ven | El módulo no se ha actualizado | `./scripts/update-module.sh kora_api` |

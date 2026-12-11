@@ -1,7 +1,7 @@
-From 454e29f12ebe7f5691aba67c170f653265b1409c Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
-Date: Fri, 11 Dec 2026 01:10:57 +0000
-Subject: [PATCH 1/2] Conectar la web al backend Odoo
+From 6702e90ec14da6afe6d2e05ae804ee144dd35914 Mon Sep 17 00:00:00 2001
+From: JordiMon11 <jordinavarrogonzalez@elpuig.xeil.net>
+Date: Fri, 11 Dec 2026 01:49:59 +0000
+Subject: [PATCH 1/3] Conectar la web al backend Odoo
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -13,9 +13,6 @@ Content-Transfer-Encoding: 8bit
 - Pago: el código promocional se guarda en la bolsa y Stripe cobra el importe con descuento.
 - Pedido: muestra la línea de descuento.
 - Contacto: formulario que guarda los mensajes en Odoo (panel de admin > Reportes).
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01NWJ2uqxMPu3mhz5BHCGQrE
 ---
  .env.example                                  | 21 ++++++
  .gitignore                                    |  1 +
@@ -588,17 +585,15 @@ index 14fcd02..2a6f9e3 100644
 2.43.0
 
 
-From 0cdf409ec448562d9e07983e1eee710863c9581e Mon Sep 17 00:00:00 2001
-From: Claude <noreply@anthropic.com>
-Date: Fri, 11 Dec 2026 01:16:52 +0000
-Subject: [PATCH 2/2] =?UTF-8?q?Borrar=20rese=C3=B1as=20propias=20y=20corre?=
+From 3cec5231ec33b99c6b818eb685f2dd7ea7d96150 Mon Sep 17 00:00:00 2001
+From: JordiMon11 <jordinavarrogonzalez@elpuig.xeil.net>
+Date: Fri, 11 Dec 2026 01:49:59 +0000
+Subject: [PATCH 2/3] =?UTF-8?q?Borrar=20rese=C3=B1as=20propias=20y=20corre?=
  =?UTF-8?q?o=20de=20ayuda=20en=20una=20constante?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01NWJ2uqxMPu3mhz5BHCGQrE
 ---
  .env.example                             |  1 +
  src/app/footer/contactUs/page.tsx        |  5 +--
@@ -778,6 +773,271 @@ index 0000000..6128907
 @@ -0,0 +1,2 @@
 +// Correo de ayuda de KORA. Se puede cambiar con NEXT_PUBLIC_HELP_EMAIL.
 +export const HELP_EMAIL = process.env.NEXT_PUBLIC_HELP_EMAIL || "koramailhelp@gmail.com";
+-- 
+2.43.0
+
+
+From a48f29e78b46089203aa04553491edecf91eaa9d Mon Sep 17 00:00:00 2001
+From: JordiMon11 <jordinavarrogonzalez@elpuig.xeil.net>
+Date: Fri, 11 Dec 2026 01:49:59 +0000
+Subject: [PATCH 3/3] Compras, fotos y login social gestionados por Odoo
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- La página de pago pide a Odoo el cobro (con el token del usuario) y usa la
+  clave publicable de Stripe que devuelve Odoo; sin sesión lleva al login
+- La foto de perfil se sube a Odoo (/api/users/me/photo), no a Cloudinary
+- Login con Google/Facebook: se envía a Odoo el token del proveedor para que
+  lo compruebe; trustHost para servidores propios
+- next.config: sin Cloudinary, las fotos se sirven desde Odoo
+---
+ .env.example                            |  8 +++--
+ next.config.ts                          |  6 +---
+ src/api/payment/route.ts                | 14 ++++++++-
+ src/app/api/auth/[...nextauth]/route.ts | 14 ++++++---
+ src/app/api/users/me/photo/route.ts     | 22 +++++++++++++
+ src/app/checkout/page.tsx               | 41 ++++++++++++++++++-------
+ src/app/profile/page.tsx                | 10 +++---
+ 7 files changed, 86 insertions(+), 29 deletions(-)
+ create mode 100644 src/app/api/users/me/photo/route.ts
+
+diff --git a/.env.example b/.env.example
+index fefb226..bddff32 100644
+--- a/.env.example
++++ b/.env.example
+@@ -8,13 +8,15 @@ API_URL=http://localhost:8069
+ NEXT_PUBLIC_FRONTEND_URL=http://localhost:3000
+ NEXT_PUBLIC_HELP_EMAIL=koramailhelp@gmail.com
+ 
+-# Clave publicable de Stripe (pk_test_... / pk_live_...). La secreta (sk_...) va solo en Odoo.
++# Stripe: la clave publicable la envía Odoo en cada pago (Kora > Configuración > Stripe).
++# Opcional, solo como respaldo. La secreta (sk_...) va solo en Odoo.
+ NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
+ 
+-# Secreto compartido con Odoo (KORA_OAUTH_SECRET). Generar con: openssl rand -hex 32
++# Opcional: secreto compartido con Odoo (KORA_OAUTH_SECRET). Generar con: openssl rand -hex 32
+ KORA_OAUTH_SECRET=
+ 
+-# NextAuth (login con Google / Facebook)
++# NextAuth (login con Google / Facebook). Los mismos ID deben ponerse en Odoo (Ajustes > Kora).
++# URIs de redirección: <web>/api/auth/callback/google y <web>/api/auth/callback/facebook
+ NEXTAUTH_SECRET=
+ GOOGLE_CLIENT_ID=
+ GOOGLE_CLIENT_SECRET=
+diff --git a/next.config.ts b/next.config.ts
+index 6ae6084..9b510c7 100644
+--- a/next.config.ts
++++ b/next.config.ts
+@@ -1,6 +1,6 @@
+ import type { NextConfig } from "next";
+ 
+-// Backend Odoo. Las imágenes subidas desde el panel se sirven desde aquí (/web/image/...)
++// Backend Odoo. Todas las fotos (productos y perfiles) se guardan y se sirven desde Odoo
+ const API_URL = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || "http://localhost:8069";
+ const api = new URL(API_URL);
+ // En local Odoo está en localhost: Next 16 bloquea por defecto imágenes de IPs privadas
+@@ -14,10 +14,6 @@ const nextConfig: NextConfig = {
+   images: {
+     dangerouslyAllowLocalIP: isLocalApi,
+     remotePatterns: [
+-      {
+-        protocol: "https",
+-        hostname: "res.cloudinary.com",
+-      },
+       {
+         protocol: api.protocol === "https:" ? "https" : "http",
+         hostname: api.hostname,
+diff --git a/src/api/payment/route.ts b/src/api/payment/route.ts
+index 45981c3..041bc62 100644
+--- a/src/api/payment/route.ts
++++ b/src/api/payment/route.ts
+@@ -1,12 +1,24 @@
++import Cookies from "js-cookie";
++
+ const API_URL = `${process.env.NEXT_PUBLIC_API_URL}/checkout`;
+ 
++export class PaymentError extends Error {
++  constructor(public status: number, message: string) {
++    super(message);
++  }
++}
++
++// Odoo crea el pedido y el cobro de Stripe. Devuelve clientSecret y la clave publicable de Stripe.
+ export async function createPaymentIntent(bagId: string) {
++  const token = Cookies.get("token");
+   const res = await fetch(`${API_URL}/create-payment-intent/${bagId}`, {
+     method: "POST",
++    headers: token ? { Authorization: `Bearer ${token}` } : {},
+   });
+ 
+   if (!res.ok) {
+-    throw new Error("Error creating payment intent");
++    const data = await res.json().catch(() => ({}));
++    throw new PaymentError(res.status, data.error || "Error creando el pago");
+   }
+ 
+   return res.json();
+diff --git a/src/app/api/auth/[...nextauth]/route.ts b/src/app/api/auth/[...nextauth]/route.ts
+index 2269fc8..4125acb 100644
+--- a/src/app/api/auth/[...nextauth]/route.ts
++++ b/src/app/api/auth/[...nextauth]/route.ts
+@@ -4,6 +4,8 @@ import Facebook from "next-auth/providers/facebook";
+ 
+ const { handlers } = NextAuth({
+   secret: process.env.NEXTAUTH_SECRET,
++  // Necesario fuera de Vercel (servidor propio, localhost): acepta la dirección de la propia web
++  trustHost: true,
+   providers: [
+     Google({
+       clientId: process.env.GOOGLE_CLIENT_ID!,
+@@ -27,20 +29,22 @@ const { handlers } = NextAuth({
+                 // Secreto compartido con Odoo (KORA_OAUTH_SECRET): solo NextAuth puede usar este login
+                 "X-Kora-OAuth-Secret": process.env.KORA_OAUTH_SECRET ?? "",
+               },
++              // Odoo comprueba este token con Google/Facebook y saca de ahí el email, nombre y foto
+               body: JSON.stringify({
+-                email: user.email,
+-                name: user.name,
+                 provider: account.provider,
+-                providerId: account.providerAccountId,
+-                photoUrl: user.image,
++                accessToken: account.access_token,
+               }),
+             }
+           );
+           if (res.ok) {
+             const data = await res.json();
+             token.backendToken = data.token;
++          } else {
++            console.error("Odoo rechazó el login social:", res.status, await res.text());
+           }
+-        } catch {}
++        } catch (e) {
++          console.error("No se pudo conectar con Odoo para el login social:", e);
++        }
+       }
+       return token;
+     },
+diff --git a/src/app/api/users/me/photo/route.ts b/src/app/api/users/me/photo/route.ts
+new file mode 100644
+index 0000000..a0bd645
+--- /dev/null
++++ b/src/app/api/users/me/photo/route.ts
+@@ -0,0 +1,22 @@
++import { NextRequest, NextResponse } from "next/server";
++
++const API = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8069";
++
++// Sube la foto de perfil a Odoo (antes iba a Cloudinary)
++export async function POST(req: NextRequest) {
++  const token = req.cookies.get("token")?.value;
++  if (!token) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
++  const form = await req.formData();
++  try {
++    const res = await fetch(`${API}/users/me/photo`, {
++      method: "POST",
++      headers: { Authorization: `Bearer ${token}` },
++      body: form,
++      cache: "no-store",
++    });
++    const data = await res.json();
++    return NextResponse.json(data, { status: res.status });
++  } catch {
++    return NextResponse.json({ error: "Error de conexión" }, { status: 500 });
++  }
++}
+diff --git a/src/app/checkout/page.tsx b/src/app/checkout/page.tsx
+index 4e1e6c3..29f4c94 100644
+--- a/src/app/checkout/page.tsx
++++ b/src/app/checkout/page.tsx
+@@ -1,33 +1,52 @@
+ "use client";
+ 
+ import { useEffect, useState } from "react";
++import { useRouter } from "next/navigation";
+ import Cookies from "js-cookie";
+ import { Elements } from "@stripe/react-stripe-js";
+-import { loadStripe } from "@stripe/stripe-js";
+-import { createPaymentIntent } from "@/api/payment/route";
++import { loadStripe, Stripe } from "@stripe/stripe-js";
++import { createPaymentIntent, PaymentError } from "@/api/payment/route";
+ import PaymentForm from "@/components/PaymentForm";
+ 
+-//Carga la clave publica de stripe desde el .env
+-const stripePromise = loadStripe(
+-  process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!
+-);
+-
+ export default function CheckoutPage() {
++  const router = useRouter();
+   const [clientSecret, setClientSecret] = useState("");
++  const [stripePromise, setStripePromise] = useState<Promise<Stripe | null> | null>(null);
++  const [error, setError] = useState("");
+ 
+   useEffect(() => {
+     async function loadPaymentIntent() {
+       const bagId = Cookies.get("bagId");
+ 
+       if (!bagId) return;
+-      const data = await createPaymentIntent(bagId);
+-      setClientSecret(data.clientSecret);
++      try {
++        // Odoo crea el pedido y el cobro; la clave publicable de Stripe también viene de Odoo
++        const data = await createPaymentIntent(bagId);
++        const publishableKey = data.publishableKey || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
++        setStripePromise(loadStripe(publishableKey));
++        setClientSecret(data.clientSecret);
++      } catch (e) {
++        if (e instanceof PaymentError && e.status === 401) {
++          // Para pagar hay que iniciar sesión (la bolsa se conserva)
++          router.push("/auth");
++          return;
++        }
++        setError(e instanceof Error ? e.message : "No se pudo preparar el pago");
++      }
+     }
+ 
+     loadPaymentIntent();
+-  }, []);
++  }, [router]);
++
++  if (error) {
++    return (
++      <div className="min-h-screen flex items-center justify-center">
++        <p className="p-10 text-red-600">{error}</p>
++      </div>
++    );
++  }
+ 
+-  if (!clientSecret) {
++  if (!clientSecret || !stripePromise) {
+     return (
+       <div className="min-h-screen flex items-center justify-center">
+         <p className="p-10">Cargando pago...</p>
+diff --git a/src/app/profile/page.tsx b/src/app/profile/page.tsx
+index eef5793..ab3d396 100644
+--- a/src/app/profile/page.tsx
++++ b/src/app/profile/page.tsx
+@@ -83,12 +83,14 @@ export default function ProfilePage() {
+     if (!file) return;
+     const fd = new FormData();
+     fd.append("file", file);
+-    fd.append("upload_preset", "Kora-Proyect");
+     try {
+-      const res = await fetch("https://api.cloudinary.com/v1_1/dpllhvudg/image/upload", { method: "POST", body: fd });
++      // La foto se guarda en Odoo
++      const res = await fetch("/api/users/me/photo", { method: "POST", body: fd });
+       const data = await res.json();
+-      setImage(data.secure_url);
+-      setForm(prev => ({ ...prev, photoUrl: data.secure_url }));
++      if (!res.ok) throw new Error(data.error);
++      setImage(data.photoUrl);
++      setPhotoUrl(data.photoUrl);
++      setForm(prev => ({ ...prev, photoUrl: data.photoUrl }));
+     } catch { console.error("Error subiendo imagen"); }
+   };
+ 
 -- 
 2.43.0
 

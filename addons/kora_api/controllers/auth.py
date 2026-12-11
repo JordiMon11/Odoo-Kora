@@ -7,6 +7,8 @@ import re
 from odoo import fields, http
 from odoo.http import request
 
+from ..tools import images as image_tools
+from ..tools import oauth
 from .serializers import user_data
 from .utils import (
     KoraApiError, get_config, get_json_body, issue_token, json_error, json_response, kora_route, rate_limit,
@@ -70,14 +72,33 @@ class KoraAuthController(http.Controller):
 
     @kora_route("/auth/oauth-login", ["POST"])
     def oauth_login(self):
+        """Login con Google o Facebook.
+
+        La web envía el token de acceso que le dio Google o Facebook y Odoo lo comprueba con ellos:
+        el email, el nombre y la foto salen del proveedor, no de lo que envía la web.
+        """
         expected_secret = get_config("oauth_secret")
         received_secret = request.httprequest.headers.get("X-Kora-OAuth-Secret", "")
         if expected_secret and not hmac.compare_digest(expected_secret, received_secret):
             raise KoraApiError(403, "Origen OAuth no autorizado")
 
         body = get_json_body()
-        email = _require_email(body)
-        name = (body.get("name") or "").strip() or email.split("@")[0]
+        provider = (body.get("provider") or "").lower()
+        access_token = body.get("accessToken") or ""
+        if provider not in oauth.PROVIDERS:
+            raise KoraApiError(400, "Proveedor no admitido: usa google o facebook")
+        if not access_token:
+            raise KoraApiError(400, "Falta el token de acceso del proveedor")
+        config = {key: get_config(key) for key in ("google_client_id", "facebook_app_id", "facebook_app_secret")}
+        try:
+            profile = oauth.verify(provider, access_token, config)
+        except oauth.OAuthNotConfigured as exc:
+            raise KoraApiError(503, str(exc)) from exc
+        except oauth.OAuthError as exc:
+            raise KoraApiError(401, str(exc)) from exc
+
+        email = profile["email"]
+        name = profile["name"] or email.split("@")[0]
         user = _users().kora_find_by_email(email)
         if not user:
             base = re.sub(r"[^a-z0-9_]", "", name.lower())[:15] or "user"
@@ -86,10 +107,11 @@ class KoraAuthController(http.Controller):
             while _users().kora_username_exists(username):
                 username, suffix = f"{base}{suffix}", suffix + 1
             user = _users().kora_create_customer(name, username, email)
-        values = {"name": name}
-        if body.get("photoUrl"):
-            values["kora_photo_url"] = body["photoUrl"]
-        user.write(values)
+        if not user.active:
+            raise KoraApiError(403, "Cuenta desactivada")
+        user.write({"name": name})
+        if profile["picture"] and not user.kora_photo_url:
+            user.kora_set_photo_from_url(profile["picture"])
         return json_response({"token": issue_token(user)})
 
     @kora_route("/auth/change-password", ["POST"], auth="user")
@@ -183,5 +205,27 @@ class KoraUsersController(http.Controller):
         if "address" in body:
             user.partner_id.street = body.get("address") or False
         if "photoURL" in body:
-            user.kora_photo_url = body.get("photoURL") or False
+            user.kora_set_photo_from_url(body.get("photoURL"))
         return json_response(user_data(user))
+
+    @kora_route("/users/me/photo", ["POST"], auth="user")
+    def upload_photo(self, user):
+        """Sube la foto de perfil. Se guarda en Odoo (antes iba a Cloudinary)."""
+        upload = request.httprequest.files.get("file")
+        if not upload:
+            raise KoraApiError(400, "Falta el archivo")
+        content = upload.read()
+        try:
+            image_tools.check_image(content, upload.mimetype)
+        except image_tools.ImageError as exc:
+            raise KoraApiError(400, str(exc)) from exc
+        user.kora_set_photo(content)
+        return json_response(user_data(user))
+
+    @http.route("/users/<int:user_id>/photo", type="http", auth="public", methods=["GET"], save_session=False)
+    def user_photo(self, user_id, **_kwargs):
+        user = _users().browse(user_id).exists()
+        if not user or not user.kora_photo_url or not user.partner_id.image_1920:
+            return request.not_found()
+        stream = request.env["ir.binary"]._get_image_stream_from(user.partner_id, "image_512")
+        return stream.get_response(max_age=86400)

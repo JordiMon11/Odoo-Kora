@@ -71,8 +71,9 @@ class TestShop(KoraApiCase):
         self._add(bag_id, 1)
         self.assertEqual(self.call("POST", f"/orders/from-bag/{bag_id}", {}, user=self.customer).status_code, 404)
 
-    def test_order_requires_payment_when_stripe_enabled(self):
-        self.env["ir.config_parameter"].sudo().set_param("kora.stripe_secret_key", "sk_test_x")
+    def test_order_requires_payment_by_default(self):
+        # Sin el modo desarrollo, no se crea ningún pedido sin cobro
+        self.env["ir.config_parameter"].sudo().set_param("kora.allow_unpaid_orders", "0")
         bag_id = self._guest_bag()
         self._add(bag_id, 1)
         self.assertEqual(self.call("POST", f"/orders/from-bag/{bag_id}", {}, user=self.customer).status_code, 402)

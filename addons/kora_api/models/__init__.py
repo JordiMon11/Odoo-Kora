@@ -3,6 +3,7 @@ from . import res_users
 from . import product
 from . import kora_bag
 from . import sale_order
+from . import payment_transaction
 from . import kora_wishlist
 from . import kora_review
 from . import kora_promotion
@@ -10,3 +11,4 @@ from . import kora_contact_report
 from . import kora_auth
 from . import kora_rate_limit
 from . import kora_spring_import
+from . import res_config_settings

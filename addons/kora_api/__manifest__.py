@@ -7,23 +7,27 @@ Sustituye al backend Spring Boot de Kora manteniendo las mismas rutas y formatos
 - Autenticación JWT, verificación en dos pasos y recuperación de contraseña.
 - Catálogo con tallas (variantes) y stock por talla.
 - Bolsa de compra con reserva de stock y caducidad.
-- Pedidos sobre pedidos de venta de Odoo y pago con Stripe.
+- Cada compra es un pedido de venta de Odoo cobrado con el módulo Stripe de Odoo:
+  al pagarse, Odoo confirma el pedido, crea la factura y registra el cobro.
 - Favoritos, reseñas, promociones (descontadas en el cobro) y mensajes de contacto.
 - Factura PDF con el diseño de KORA adjunta al correo de confirmación.
-- Imágenes en Odoo o en Cloudinary, migración de datos desde Spring.
+- Fotos de productos y de perfil guardadas en Odoo (sin servicios externos).
+- Login con Google y Facebook verificado por Odoo.
+- Migración de datos desde Spring.
 - Panel de administración y menú Kora en el backend de Odoo.
 """,
-    "version": "19.0.3.0.0",
+    "version": "19.0.4.0.0",
     "category": "Sales",
-    "author": "Kora",
+    "author": "JordiMon11",
     "license": "LGPL-3",
-    "depends": ["base", "mail", "product", "sale"],
+    "depends": ["base", "mail", "product", "sale", "payment_stripe"],
     "external_dependencies": {"python": ["requests"]},
     "data": [
         "security/ir.model.access.csv",
         "data/kora_data.xml",
         "report/kora_invoice.xml",
         "data/mail_templates.xml",
+        "views/res_config_settings_views.xml",
         "views/kora_views.xml",
     ],
     "installable": True,

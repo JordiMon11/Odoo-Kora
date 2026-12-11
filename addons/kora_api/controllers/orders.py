@@ -1,12 +1,12 @@
 """Pedidos del cliente, pago con Stripe y webhook."""
 
-import json
 import logging
 
 from odoo import http
+from odoo.addons.payment_stripe.controllers.main import StripeController
+from odoo.exceptions import UserError, ValidationError
 from odoo.http import request
 
-from ..tools import stripe
 from .serializers import order_data
 from .utils import KoraApiError, get_config, get_json_body, json_response, kora_route, to_int
 
@@ -15,70 +15,39 @@ _logger = logging.getLogger(__name__)
 
 def _user_orders(user):
     return request.env["sale.order"].sudo().search(
-        [("kora_user_id", "=", user.id), ("state", "!=", "cancel")], order="date_order desc"
+        [("kora_user_id", "=", user.id), ("state", "=", "sale")], order="date_order desc"
     )
 
 
-def _intent_matches_bag(intent, bag):
-    """El pago es de esta bolsa y por el importe que hay que cobrar."""
-    if (intent.get("metadata") or {}).get("bagId") != bag.uuid:
-        return False
-    return bag.kora_discount_for_payment(_paid_cents(intent)) is not None
+MIN_AMOUNT = 0.50  # Stripe no acepta cobros menores de 0,50 €
 
 
-def _paid_cents(intent):
-    return int(intent.get("amount_received") or intent.get("amount") or 0)
+def _allow_unpaid_orders():
+    """Solo desarrollo: crear pedidos sin cobro cuando Stripe no está activo en Odoo."""
+    return get_config("allow_unpaid_orders").lower() in ("1", "true", "yes")
 
 
-def _ensure_paid(bag):
-    """Con Stripe configurado, solo se crean pedidos de bolsas pagadas. Devuelve el pago."""
-    secret_key = get_config("stripe_secret_key")
-    if not secret_key:
-        return None
-    if bag.state == "PAID" and bag.stripe_payment_intent:
-        try:
-            return stripe.retrieve_payment_intent(secret_key, bag.stripe_payment_intent)
-        except stripe.StripeError as exc:
-            raise KoraApiError(502, str(exc)) from exc
-    if not bag.stripe_payment_intent:
-        raise KoraApiError(402, "La bolsa no tiene un pago asociado")
-    try:
-        intent = stripe.retrieve_payment_intent(secret_key, bag.stripe_payment_intent)
-    except stripe.StripeError as exc:
-        raise KoraApiError(502, str(exc)) from exc
-    if intent.get("status") != "succeeded":
-        raise KoraApiError(402, "El pago no se ha completado")
-    if not _intent_matches_bag(intent, bag):
-        _logger.error("El pago %s no coincide con la bolsa %s", intent.get("id"), bag.uuid)
-        raise KoraApiError(402, "El importe pagado no coincide con la bolsa")
-    return intent
-
-
-def _payment_values(intent, bag):
-    if not intent:
-        return None
-    cents = _paid_cents(intent)
-    return {"intent_id": intent.get("id"), "amount": cents / 100.0, "discount": bag.kora_discount_for_payment(cents)}
+def _bag_for(bag_id, user=None):
+    bag = request.env["kora.bag"].kora_get(bag_id)
+    if not bag or (user and bag.user_id and bag.user_id != user):
+        raise KoraApiError(404, "Bolsa no encontrada")
+    return bag
 
 
 def sync_payment_amount(bag):
-    """Actualiza el importe del PaymentIntent abierto de la bolsa (p. ej. al aplicar un código)."""
-    secret_key = get_config("stripe_secret_key")
-    if not secret_key or not bag.stripe_payment_intent:
+    """Al cambiar el código promocional con la página de pago abierta, actualiza el pedido y el cobro."""
+    order = bag.kora_draft_order()
+    if not order or not bag.user_id:
         return
-    try:
-        intent = stripe.retrieve_payment_intent(secret_key, bag.stripe_payment_intent)
-        amount = bag.kora_amount_cents()
-        if intent.get("status") in stripe.REUSABLE_STATES and intent.get("amount") != amount:
-            if amount < stripe.MIN_AMOUNT_CENTS:
-                raise KoraApiError(400, "El importe mínimo de pago es 0,50 €")
-            stripe.update_payment_intent(secret_key, intent["id"], amount, _intent_metadata(bag))
-    except stripe.StripeError as exc:
-        raise KoraApiError(502, str(exc)) from exc
-
-
-def _intent_metadata(bag):
-    return {"bagId": bag.uuid, "promoCode": bag.promotion_id.code if bag.discount_amount else ""}
+    if bag.amount_due < MIN_AMOUNT:
+        raise KoraApiError(400, "El importe mínimo de pago es 0,50 €")
+    request.env["sale.order"].kora_prepare_from_bag(bag, bag.user_id)
+    tx = order.kora_transaction()
+    if tx and tx.state == "draft" and tx.provider_reference:
+        try:
+            tx._kora_sync_amount()
+        except ValidationError as exc:
+            raise KoraApiError(502, str(exc)) from exc
 
 
 class KoraOrdersController(http.Controller):
@@ -100,77 +69,78 @@ class KoraOrdersController(http.Controller):
 
     @kora_route("/orders/from-bag/<string:bag_id>", ["POST"], auth="user")
     def create_from_bag(self, bag_id, user):
-        bag = request.env["kora.bag"].kora_get(bag_id)
-        if not bag or (bag.user_id and bag.user_id != user):
-            raise KoraApiError(404, "Bolsa no encontrada")
-        if not bag.order_id:
-            if not bag.line_ids:
-                raise KoraApiError(400, "La bolsa está vacía")
-            intent = _ensure_paid(bag)
-        else:
-            intent = None
+        """Devuelve el pedido de la bolsa una vez pagado.
+
+        La web lo llama al volver de Stripe. El pedido ya existe en Odoo (se creó al abrir la página
+        de pago); aquí solo se comprueba con Stripe que el pago está hecho. Si el webhook ya lo
+        procesó, el pedido ya está confirmado.
+        """
+        bag = _bag_for(bag_id, user)
         shipping_address = (get_json_body().get("shippingAddress") or "").strip() or None
-        order = request.env["sale.order"].kora_create_from_bag(
-            bag, user, shipping_address, payment=_payment_values(intent, bag))
+        if bag.order_id:
+            order = bag.order_id
+        else:
+            order = bag.kora_draft_order()
+            if order and request.env["sale.order"].kora_stripe_provider():
+                try:
+                    order.kora_check_payment()
+                except ValidationError as exc:
+                    raise KoraApiError(502, str(exc)) from exc
+                if order.state != "sale":
+                    raise KoraApiError(402, "El pago no se ha completado")
+            elif _allow_unpaid_orders():
+                if not bag.line_ids:
+                    raise KoraApiError(400, "La bolsa está vacía")
+                order = request.env["sale.order"].kora_create_from_bag(bag, user, shipping_address)
+            else:
+                raise KoraApiError(402, "La bolsa no tiene un pago asociado")
+        if shipping_address and order.kora_shipping_address != shipping_address:
+            order.sudo().kora_shipping_address = shipping_address
         return json_response(order_data(order))
 
 
 class KoraCheckoutController(http.Controller):
 
-    @kora_route("/checkout/create-payment-intent/<string:bag_id>", ["POST"])
-    def create_payment_intent(self, bag_id):
-        secret_key = get_config("stripe_secret_key")
-        if not secret_key:
-            raise KoraApiError(503, "Stripe no está configurado")
-        bag = request.env["kora.bag"].kora_get(bag_id)
-        if not bag:
-            raise KoraApiError(404, "Bolsa no encontrada")
+    @kora_route("/checkout/create-payment-intent/<string:bag_id>", ["POST"], auth="optional")
+    def create_payment_intent(self, bag_id, user):
+        """Prepara el cobro: pedido en Odoo (presupuesto) + transacción de Stripe de Odoo.
+
+        El importe sale siempre del pedido de Odoo, nunca de la web.
+        """
+        SaleOrder = request.env["sale.order"]
+        provider = SaleOrder.kora_stripe_provider()
+        if not provider:
+            raise KoraApiError(503, "Stripe no está activado en Odoo")
+        bag = _bag_for(bag_id, user)
+        owner = bag.user_id or user
+        if not owner:
+            raise KoraApiError(401, "Inicia sesión para pagar")
+        if bag.order_id or bag.state == "PAID":
+            raise KoraApiError(400, "La bolsa ya está pagada")
         if not bag.line_ids:
             raise KoraApiError(400, "La bolsa está vacía")
-        if bag.state == "PAID":
-            raise KoraApiError(400, "La bolsa ya está pagada")
-        amount = bag.kora_amount_cents()
-        if amount < stripe.MIN_AMOUNT_CENTS:
-            raise KoraApiError(400, "El importe mínimo de pago es 0,50 €")
         try:
-            # Si la bolsa ya tiene un pago abierto se reutiliza (al recargar la página de pago)
-            if bag.stripe_payment_intent:
-                intent = stripe.retrieve_payment_intent(secret_key, bag.stripe_payment_intent)
-                if intent.get("status") in stripe.REUSABLE_STATES:
-                    if intent.get("amount") != amount:
-                        intent = stripe.update_payment_intent(secret_key, intent["id"], amount, _intent_metadata(bag))
-                    return json_response({"clientSecret": intent["client_secret"]})
-            intent = stripe.create_payment_intent(secret_key, amount, "eur", _intent_metadata(bag))
-        except stripe.StripeError as exc:
+            bag.kora_check_active()
+        except UserError as exc:
+            raise KoraApiError(400, str(exc)) from exc
+        if bag.amount_due < MIN_AMOUNT:
+            raise KoraApiError(400, "El importe mínimo de pago es 0,50 €")
+        bag.kora_refresh()
+        order = SaleOrder.kora_prepare_from_bag(bag, owner)
+        try:
+            tx, intent = order.kora_payment_intent_for_checkout()
+        except (ValidationError, UserError) as exc:
             raise KoraApiError(502, str(exc)) from exc
         bag.stripe_payment_intent = intent["id"]
-        return json_response({"clientSecret": intent["client_secret"]})
+        return json_response({
+            "clientSecret": intent["client_secret"],
+            "publishableKey": provider.sudo()._stripe_get_publishable_key(),
+            "orderId": order.id,
+            "reference": tx.reference,
+            "amount": tx.amount,
+        })
 
     @http.route("/stripe/webhook", type="http", auth="public", methods=["POST"], csrf=False, save_session=False)
     def stripe_webhook(self):
-        payload = request.httprequest.get_data(as_text=True)
-        signature = request.httprequest.headers.get("Stripe-Signature")
-        if not stripe.verify_webhook(payload, signature, get_config("stripe_webhook_secret")):
-            _logger.warning("Webhook de Stripe con firma no válida")
-            return request.make_response("Invalid signature", status=400)
-
-        event = json.loads(payload)
-        if event.get("type") == "payment_intent.succeeded":
-            self._handle_payment_succeeded(event["data"]["object"])
-        return request.make_response("Success", status=200)
-
-    def _handle_payment_succeeded(self, intent):
-        bag = request.env["kora.bag"].kora_get((intent.get("metadata") or {}).get("bagId"))
-        if not bag or bag.order_id:
-            return
-        if not _intent_matches_bag(intent, bag):
-            _logger.error("Pago %s recibido por un importe distinto al de la bolsa %s", intent.get("id"), bag.uuid)
-            return
-        bag.write({"state": "PAID", "stripe_payment_intent": intent.get("id")})
-        if bag.user_id and bag.line_ids:
-            try:
-                with request.env.cr.savepoint():
-                    request.env["sale.order"].kora_create_from_bag(
-                        bag, bag.user_id, payment=_payment_values(intent, bag))
-            except Exception:
-                _logger.exception("Error creando el pedido de la bolsa %s", bag.uuid)
+        """Dirección antigua del webhook: lo procesa el módulo Stripe de Odoo (/payment/stripe/webhook)."""
+        return StripeController().stripe_webhook()

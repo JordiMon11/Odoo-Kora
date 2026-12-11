@@ -53,7 +53,7 @@ class KoraAdminController(http.Controller):
     @kora_route("/api/admin/orders", ["GET"], auth="admin")
     def list_orders(self):
         orders = request.env["sale.order"].sudo().search(
-            [("kora_user_id", "!=", False), ("state", "!=", "cancel")], order="date_order desc"
+            [("kora_user_id", "!=", False), ("state", "=", "sale")], order="date_order desc"
         )
         return json_response([order_data(o, with_items=False) for o in orders])
 

@@ -1,24 +1,11 @@
 """Catálogo: productos, imágenes y reseñas."""
 
-import base64
-import logging
-
 from odoo import http
 from odoo.http import request
 
-from ..tools import cloudinary
+from ..tools import images as image_tools
 from .serializers import product_data, review_data
-from .utils import KoraApiError, get_config, get_json_body, json_response, kora_route, to_float
-
-_logger = logging.getLogger(__name__)
-
-MAX_IMAGE_SIZE = 10 * 1024 * 1024
-
-
-def _cloudinary_config():
-    """Claves de Cloudinary. Si falta alguna, las imágenes se guardan en Odoo."""
-    config = {key: get_config(f"cloudinary_{key}") for key in ("cloud_name", "api_key", "api_secret")}
-    return config if all(config.values()) else None
+from .utils import KoraApiError, get_json_body, json_response, kora_route, to_float
 
 
 def _templates():
@@ -54,10 +41,6 @@ def _apply_product_values(product, body):
         product.kora_set_images(body["images"])
     if body.get("sizes") is not None:
         product.kora_set_sizes(body["sizes"])
-
-
-def _base_url():
-    return request.env["ir.config_parameter"].sudo().get_param("web.base.url", "").rstrip("/")
 
 
 class KoraProductsController(http.Controller):
@@ -104,59 +87,23 @@ class KoraProductsController(http.Controller):
 
     @kora_route("/products/<int:product_id>/images", ["POST"], auth="admin")
     def upload_images(self, product_id):
+        """Sube fotos al producto. Se guardan dentro de Odoo."""
         product = _get_product(product_id)
-        files = request.httprequest.files.getlist("files")
-        cloud = _cloudinary_config()
-        urls = []
-        for upload in files:
+        for upload in request.httprequest.files.getlist("files"):
             if not upload or not upload.filename:
                 continue
-            if not (upload.mimetype or "").startswith("image/"):
-                raise KoraApiError(400, "Solo se permiten imágenes")
             content = upload.read()
-            if len(content) > MAX_IMAGE_SIZE:
-                raise KoraApiError(400, "La imagen supera el tamaño máximo de 10 MB")
-            if cloud:
-                try:
-                    url = cloudinary.upload(cloud, content, upload.filename, product.id)
-                except cloudinary.CloudinaryError as exc:
-                    raise KoraApiError(502, str(exc)) from exc
-                request.env["kora.product.image"].sudo().create({
-                    "product_tmpl_id": product.id,
-                    "url": url,
-                    "sequence": len(product.kora_image_ids) + len(urls),
-                })
-                urls.append(url)
-                continue
-            attachment = request.env["ir.attachment"].sudo().create({
-                "name": upload.filename,
-                "datas": base64.b64encode(content),
-                "mimetype": upload.mimetype,
-                "res_model": "product.template",
-                "res_id": product.id,
-                "public": True,
-            })
-            url = f"{_base_url()}/web/image/{attachment.id}/{attachment.name}"
-            request.env["kora.product.image"].sudo().create({
-                "product_tmpl_id": product.id,
-                "url": url,
-                "sequence": len(product.kora_image_ids) + len(urls),
-                "attachment_id": attachment.id,
-            })
-            urls.append(url)
+            try:
+                image_tools.check_image(content, upload.mimetype)
+            except image_tools.ImageError as exc:
+                raise KoraApiError(400, str(exc)) from exc
+            product.kora_add_image_content(content, upload.filename)
         return json_response(product_data(product))
 
     @kora_route("/products/<int:product_id>/images", ["DELETE"], auth="admin")
     def delete_image(self, product_id):
         product = _get_product(product_id)
-        url = get_json_body().get("url")
-        product.kora_image_ids.filtered(lambda image: image.url == url).unlink()
-        cloud = _cloudinary_config()
-        if cloud and url and "res.cloudinary.com" in url:
-            try:
-                cloudinary.destroy(cloud, url)
-            except cloudinary.CloudinaryError:
-                _logger.exception("No se pudo borrar la imagen de Cloudinary: %s", url)
+        product._kora_find_image(get_json_body().get("url")).unlink()
         return json_response(product_data(product))
 
     @kora_route("/products/<int:product_id>/images/order", ["PUT"], auth="admin")

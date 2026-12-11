@@ -7,16 +7,15 @@ Uso (lo hace ./scripts/migrate-spring.sh):
 - Los productos y pedidos conservan su ID de Spring cuando es posible, para que
   las URL de la web (/product/12) y los números KOR-000012 sigan siendo los mismos.
 - Las contraseñas BCrypt se guardan aparte y se convierten en el primer acceso.
+- Las fotos (Cloudinary o disco de Spring) se descargan y se guardan dentro de Odoo.
 """
 
-import base64
 import logging
 import re
 from contextlib import closing
 
 import psycopg2
 import psycopg2.extras
-import requests
 
 from odoo import api, fields, models
 
@@ -166,25 +165,6 @@ class KoraSpringImport(models.AbstractModel):
                 images.setdefault(row["product_id"], []).append(row["url"])
         return images
 
-    def _download_image(self, template, url):
-        """Copia a Odoo una imagen guardada en el disco del servidor Spring (P7)."""
-        try:
-            response = requests.get(url, timeout=20)
-            response.raise_for_status()
-        except requests.RequestException:
-            _logger.warning("No se pudo descargar la imagen %s; se mantiene la URL", url)
-            return url
-        name = url.rsplit("/", 1)[-1] or "imagen.jpg"
-        attachment = self.env["ir.attachment"].create({
-            "name": name,
-            "datas": base64.b64encode(response.content),
-            "res_model": "product.template",
-            "res_id": template.id,
-            "public": True,
-        })
-        base = self.env["ir.config_parameter"].get_param("web.base.url", "").rstrip("/")
-        return f"{base}/web/image/{attachment.id}/{name}"
-
     def _import_products(self, src, sizes, stats, download_images):
         Template = self.env["product.template"].with_context(active_test=False)
         images = self._product_images(src)
@@ -208,12 +188,12 @@ class KoraSpringImport(models.AbstractModel):
                     "kora_legacy_id": row["id"],
                 })
                 created += 1
-                urls = []
-                for url in images.get(row["id"], []):
-                    if download_images and "/images/products/" in url and "cloudinary" not in url:
-                        url = self._download_image(template, url)
-                    urls.append(url)
-                template.kora_set_images(urls)
+                # Las fotos (Cloudinary o disco de Spring) se copian dentro de Odoo
+                for index, url in enumerate(images.get(row["id"], [])):
+                    image = self.env["kora.product.image"].create({
+                        "product_tmpl_id": template.id, "external_url": url, "sequence": index})
+                    if download_images:
+                        image.kora_localize()
                 template.kora_set_sizes([
                     {"size": sizes.get(stock["size_id"], ""), "stock": stock.get("stock") or 0}
                     for stock in stock_rows.get(row["id"], [])

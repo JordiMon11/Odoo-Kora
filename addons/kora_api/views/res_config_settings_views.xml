@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_kora" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.kora</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app string="Kora" data-string="Kora" name="kora_api" groups="base.group_system">
+                    <block title="Tienda" name="kora_shop">
+                        <setting string="Dirección de la web" help="Dirección de la tienda (Next.js). Se usa en los enlaces de los correos y para permitir sus peticiones (CORS).">
+                            <field name="kora_frontend_url" placeholder="https://tudominio.com"/>
+                        </setting>
+                        <setting string="Correos" help="Correo de ayuda que aparece en los correos y la factura, y remitente de los correos.">
+                            <div class="content-group">
+                                <div class="row mt8"><label for="kora_help_email" class="col-lg-4 o_light_label"/><field name="kora_help_email"/></div>
+                                <div class="row"><label for="kora_mail_from" class="col-lg-4 o_light_label"/><field name="kora_mail_from" placeholder="KORA &lt;koramailhelp@gmail.com&gt;"/></div>
+                            </div>
+                        </setting>
+                    </block>
+                    <block title="Pagos" name="kora_payments">
+                        <setting string="Stripe" help="Las claves de Stripe se guardan en el proveedor de pago Stripe de Odoo. Ahí también se crea el webhook.">
+                            <div class="mt8">Estado: <field name="kora_stripe_state" class="fw-bold"/></div>
+                            <button name="action_kora_open_stripe" type="object" string="Configurar Stripe" icon="oi-arrow-right" class="btn-link"/>
+                        </setting>
+                    </block>
+                    <block title="Inicio de sesión con redes sociales" name="kora_oauth">
+                        <setting string="Google" help="ID de cliente OAuth de Google Cloud (el mismo que GOOGLE_CLIENT_ID de la web). Odoo comprueba con Google cada inicio de sesión.">
+                            <field name="kora_google_client_id" placeholder="123456-abc.apps.googleusercontent.com"/>
+                        </setting>
+                        <setting string="Facebook" help="Datos de la app de Meta for Developers (los mismos que FACEBOOK_CLIENT_ID y FACEBOOK_CLIENT_SECRET de la web).">
+                            <div class="content-group">
+                                <div class="row mt8"><label for="kora_facebook_app_id" class="col-lg-4 o_light_label"/><field name="kora_facebook_app_id"/></div>
+                                <div class="row"><label for="kora_facebook_app_secret" class="col-lg-4 o_light_label"/><field name="kora_facebook_app_secret" password="True"/></div>
+                            </div>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_kora_settings" model="ir.actions.act_window">
+        <field name="name">Ajustes de Kora</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="context">{'module': 'kora_api', 'bin_size': False}</field>
+    </record>
+</odoo>

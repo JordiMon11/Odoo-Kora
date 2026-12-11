@@ -1,6 +1,7 @@
 """Migración desde Spring con una base de datos simulada con las tablas que crea Hibernate."""
 
 from contextlib import closing
+from unittest.mock import patch
 
 import psycopg2
 from psycopg2.extensions import make_dsn
@@ -8,7 +9,9 @@ from psycopg2.extensions import make_dsn
 from odoo.tests import tagged
 from odoo.tools import config
 
+from ..tools import images as image_tools
 from .common import KoraApiCase
+from .test_auth import PNG
 from .test_parity import SPRING_HASH
 
 SCHEMA = "kora_spring_fake"
@@ -83,7 +86,10 @@ class TestSpringImport(KoraApiCase):
             connection.commit()
 
     def test_import(self):
-        stats = self.env["kora.spring.import"].kora_run(self._dsn(), download_images=False)
+        # Las fotos de Spring (Cloudinary) se descargan y se guardan en Odoo
+        with patch.object(image_tools, "download", return_value=(PNG, "a.jpg")) as download:
+            stats = self.env["kora.spring.import"].kora_run(self._dsn())
+        self.assertEqual(download.call_count, 2)
         self.assertTrue(stats)
 
         marta = self.env["res.users"].kora_find_by_email("marta@example.com")
@@ -101,6 +107,7 @@ class TestSpringImport(KoraApiCase):
         data = self.call("GET", f"/products/{product.id}").json()
         self.assertEqual(data["category"], "Camisetas")
         self.assertEqual(len(data["images"]), 2)
+        self.assertTrue(all("/web/image/kora.product.image/" in url for url in data["images"]))
         self.assertEqual({s["size"]: s["stock"] for s in data["sizes"]}, {"S": 4, "M": 0})
 
         self.assertEqual(self.env["kora.review"].search([("product_tmpl_id", "=", product.id)]).comment, "Genial")

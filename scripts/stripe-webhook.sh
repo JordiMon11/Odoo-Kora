@@ -1,7 +1,8 @@
 #!/bin/bash
 # Webhooks de Stripe en local con Stripe CLI (sin instalar nada: usa Docker).
 # 1. Obtiene el secreto de firma (whsec_...) y lo guarda en STRIPE_WEBHOOK_SECRET del .env.
-# 2. Arranca el reenvío de eventos payment_intent.succeeded a http://odoo:8069/stripe/webhook.
+# 2. Arranca el reenvío de los eventos de pago al webhook de Stripe de Odoo (/payment/stripe/webhook).
+#    Odoo guarda el secreto en el proveedor de pago Stripe al arrancar.
 # Requiere STRIPE_SECRET_KEY=sk_test_... en el .env.
 set -e
 cd "$(dirname "$0")/.."

@@ -202,14 +202,16 @@ sequenceDiagram
     participant G as Google o Facebook
     participant O as Odoo
     B->>G: Inicia sesión
-    G-->>N: Email y nombre verificados
-    N->>O: POST /auth/oauth-login + X-Kora-OAuth-Secret
-    O->>O: Comprueba el secreto, crea el usuario si no existe
+    G-->>N: access token
+    N->>O: POST /auth/oauth-login {provider, accessToken}
+    O->>G: ¿Es válido este token y es de nuestra app?
+    G-->>O: Email verificado, nombre y foto
+    O->>O: Crea el usuario si no existe y guarda la foto en Odoo
     O-->>N: {token}
     N-->>B: Sesión con el token
 ```
 
-El secreto compartido impide que alguien llame a `/auth/oauth-login` directamente con un email ajeno.
+Odoo saca el email de la respuesta de Google o Facebook, nunca de la web: nadie puede entrar con un email ajeno.
 
 ## 7. Compra completa
 
@@ -224,23 +226,24 @@ sequenceDiagram
     W->>O: POST /bag/items
     O->>O: Reserva stock
     W->>O: POST /checkout/create-payment-intent/{bag}
-    O->>S: Crea PaymentIntent en EUR
+    O->>O: Pedido KOR-... en presupuesto y transacción de pago
+    O->>S: Crea PaymentIntent por el total del pedido
     S-->>O: client_secret
-    O-->>W: {clientSecret}
+    O-->>W: {clientSecret, publishableKey, reference}
     W->>S: El cliente paga con tarjeta
     par Webhook de Stripe
-        S->>O: POST /stripe/webhook firmado
-        O->>O: Bolsa PAID y crea pedido
+        S->>O: POST /payment/stripe/webhook firmado
+        O->>O: Comprueba importe, confirma pedido, factura y cobro
     and Web
         W->>O: POST /orders/from-bag/{bag}
-        O->>S: ¿Pago succeeded?
-        O->>O: Crea pedido o devuelve el existente
+        O->>S: ¿Pago completado? (si el webhook no ha llegado)
+        O->>O: Devuelve el pedido confirmado
     end
-    O->>E: Confirmación de pedido
+    O->>E: Confirmación con la factura PDF
     O-->>W: Pedido
 ```
 
-El pedido se crea una sola vez aunque lleguen el webhook y la web a la vez.
+El pedido, la factura y el cobro se crean una sola vez aunque lleguen el webhook y la web a la vez.
 
 ## 8. Estados
 
@@ -312,7 +315,6 @@ flowchart LR
     O --> S["Stripe"]
     S -->|"Webhook"| N
     O --> G["SMTP<br/>koramailhelp@gmail.com"]
-    C --> CL["Cloudinary<br/>imágenes existentes"]
 ```
 
 ## 11. Hoja de ruta

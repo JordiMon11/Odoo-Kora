@@ -12,7 +12,9 @@ class KoraApiCase(HttpCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.env["ir.config_parameter"].sudo().set_param("kora.jwt_secret", "secreto-de-pruebas-kora")
-        cls.env["ir.config_parameter"].sudo().set_param("kora.stripe_secret_key", "")
+        # Sin Stripe activo, las pruebas de la tienda crean pedidos sin cobro (modo desarrollo).
+        # El cobro real se prueba en test_payment.py.
+        cls.env["ir.config_parameter"].sudo().set_param("kora.allow_unpaid_orders", "1")
         cls.env["ir.config_parameter"].sudo().set_param("kora.rate_limit", "0")
         cls.env["res.company"]._kora_setup_currency()
         Users = cls.env["res.users"]

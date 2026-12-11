@@ -27,10 +27,11 @@ El módulo `kora_api` sustituye al backend Spring Boot anterior con las mismas r
 | Arranque | Automático: crea la BD, instala módulos e idioma, fija la contraseña de admin |
 | Seguridad | Gestor de bases de datos desactivado, contraseñas en `.env` fuera de Git |
 | API | Módulo `kora_api`: los 58 endpoints de Spring con JWT y el mismo JSON, más `/api/promotions/remove` |
-| Pagos | Stripe (PaymentIntent y webhook firmado), con el descuento de la promoción aplicado al cobro |
+| Pagos | Módulo oficial de Stripe de Odoo: cada compra es un pedido de Odoo con su transacción, factura y cobro contable |
 | Correo | Los 6 correos de Spring con su diseño, factura PDF adjunta y número `KOR-000012`; Mailpit en desarrollo |
 | Seguridad de acceso | Límite de intentos en login, 2FA y recuperar contraseña; código 2FA anulado tras 5 fallos |
-| Imágenes | En Odoo, o en Cloudinary si se configuran sus claves |
+| Imágenes | Fotos de productos y de perfil guardadas y servidas por Odoo, sin servicios externos |
+| Login social | Google y Facebook, con el token comprobado por Odoo |
 | Migración | Importación desde la base de datos de Spring conservando IDs y contraseñas |
 | Operación | Scripts de copia de seguridad, restauración, pruebas y actualización |
 
@@ -79,7 +80,7 @@ Odoo-Kora/
 │   └── kora_api/            API REST de Kora
 │       ├── controllers/     Endpoints HTTP
 │       ├── models/          Datos y reglas de negocio
-│       ├── tools/           JWT, Stripe, Cloudinary y contraseñas BCrypt
+│       ├── tools/           JWT, imágenes, OAuth y contraseñas BCrypt
 │       ├── data/            Tallas, tareas programadas y correos
 │       ├── report/          Factura PDF
 │       ├── views/           Menú Kora en Odoo
@@ -105,7 +106,7 @@ Mismas rutas y JSON que el backend Spring. Autenticación con JWT: `Authorizatio
 | Perfil | `GET` / `PUT /users/me` |
 | Catálogo | `/products`, `/products/{id}`, imágenes, reseñas |
 | Bolsa | `/bag/me`, `/bag/guest`, `/bag/{id}`, `/bag/items` |
-| Pago y pedidos | `/checkout/create-payment-intent/{bagId}`, `/stripe/webhook`, `/orders`, `/orders/from-bag/{bagId}` |
+| Pago y pedidos | `/checkout/create-payment-intent/{bagId}`, `/payment/stripe/webhook`, `/orders`, `/orders/from-bag/{bagId}` |
 | Favoritos | `/wishlist` |
 | Promociones | `/api/promotions`, `/api/promotions/apply` |
 | Administración | `/api/admin/*` |
@@ -144,8 +145,10 @@ Referencia completa: [docs/03-api-rest.md](docs/03-api-rest.md).
 | [08 - Plan de corrección](docs/08-plan-de-correccion.md) | Errores pendientes, mejoras, orden de trabajo y cómo se recogieron las API |
 | [09 - Esquemas](docs/09-esquemas.md) | Arquitectura, modelo de datos, flujos de compra y autenticación, estados |
 | [10 - Guía de aplicación](docs/10-guia-de-aplicacion.md) | Fases, opciones de cada decisión y cambios exactos en la web |
-| [11 - Stripe](docs/11-stripe.md) | Formas de integrar Stripe, la aplicada, pruebas en local y producción |
+| [11 - Stripe](docs/11-stripe.md) | Cómo cobra Odoo con Stripe, seguridad, pruebas en local y producción |
 | [12 - Migración de datos](docs/12-migracion-datos.md) | Pasar usuarios, productos, pedidos y contraseñas de Spring a Odoo |
+| [Documentación funcional](docs/funcional/DOCUMENTACION-FUNCIONAL.md) | **Todo el proyecto explicado desde cero**, para personas sin conocimientos técnicos |
+| [Guía de puesta en marcha](docs/funcional/GUIA-PUESTA-EN-MARCHA.md) | Pasos para conseguir las claves de Stripe, Google, Facebook y Gmail |
 | [Frontend](frontend/README.md) | Cómo aplicar los cambios a la web Next.js |
 
 ## Licencia

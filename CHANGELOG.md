@@ -2,6 +2,32 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí.
 
+## [4.0.0] - 2026-12-11
+
+### Cambiado
+
+- **Compras y pagos en Odoo**: los cobros usan el módulo oficial `payment_stripe`. Al ir a pagar se crea el pedido `KOR-...` en Odoo (presupuesto) con su transacción de pago; al cobrar, Odoo confirma el pedido, crea y valida la factura y registra el cobro. Webhook `/payment/stripe/webhook` con firma y comprobación de importe.
+- Las claves de Stripe se guardan en el proveedor de pago de Odoo (Kora > Configuración > Stripe o `STRIPE_*` en `.env`). La web recibe la clave publicable desde Odoo.
+- Sin Stripe activo no se crean pedidos sin cobrar (antes se permitía). Solo en desarrollo con `KORA_ALLOW_UNPAID_ORDERS=1`.
+- Para pagar hay que iniciar sesión; la web lleva al login si la bolsa es de invitado.
+- **Fotos en Odoo**: las fotos de productos y de perfil se guardan en Odoo. Las URLs externas (Cloudinary, Spring, Google, Facebook) se descargan a Odoo. Se quita Cloudinary.
+- **Login con Google y Facebook seguro**: `/auth/oauth-login` recibe `{provider, accessToken}` y Odoo comprueba el token con Google o Facebook antes de dar acceso.
+- Los pedidos sin pagar no aparecen en la web ni en el panel de administración.
+
+### Añadido
+
+- Ajustes > Kora: web, correo, Google, Facebook y estado de Stripe.
+- Menús Kora > Cobros (Pagos de Stripe, Facturas, Pagos sin completar) y Kora > Configuración.
+- Pestaña Kora del producto con las fotos y el botón "Copiar fotos externas a Odoo".
+- `POST /users/me/photo` y `GET /users/{id}/photo`.
+- Migración automática de las imágenes existentes al actualizar el módulo.
+- Documentación funcional para principiantes (`docs/funcional/`).
+- 63 pruebas automáticas.
+
+### Quitado
+
+- Integración propia con la API de Stripe (`tools/stripe.py`) y Cloudinary (`tools/cloudinary.py`, `CLOUDINARY_*`).
+
 ## [3.0.0] - 2026-12-11
 
 ### Añadido

@@ -141,7 +141,7 @@ ODOO_PROXY_MODE=True
 - `ODOO_PROXY_MODE=True`: con Nginx delante, para que Odoo vea la IP real del cliente. Sin esto el límite de intentos contaría a todos los clientes como una sola IP.
 
 - `KORA_JWT_SECRET`: déjala vacía (se genera una) o pon una cadena aleatoria de 48+ caracteres. Cambiarla invalida todas las sesiones.
-- `KORA_OAUTH_SECRET`: el frontend debe enviarla en la cabecera `X-Kora-OAuth-Secret` al llamar a `/auth/oauth-login` desde el servidor de NextAuth. Sin ella cualquiera podría iniciar sesión como cualquier email.
+- `KORA_OAUTH_SECRET`: opcional. Si la defines, el frontend debe enviarla en la cabecera `X-Kora-OAuth-Secret` al llamar a `/auth/oauth-login`. Es una capa extra: Odoo ya comprueba siempre el token con Google o Facebook.
 - `KORA_ADMIN_SETUP_SECRET`: déjala vacía salvo cuando necesites promover un administrador con `/api/admin/promote`.
 
 ## 6. Correo real
@@ -170,16 +170,32 @@ Puedes quitar el servicio `mailpit` de `docker-compose.yml` (y de `depends_on`).
 
 ## 7. Stripe
 
-1. En `.env`: `STRIPE_SECRET_KEY=sk_live_...`.
-2. En el panel de Stripe > Developers > Webhooks, crea un endpoint `https://api.tudominio.com/stripe/webhook` con el evento `payment_intent.succeeded`.
-3. Copia su secreto de firma a `STRIPE_WEBHOOK_SECRET`.
-4. `docker compose up -d`.
+Los cobros los gestiona el módulo oficial de Stripe de Odoo. Guía completa: [11 - Stripe](11-stripe.md).
 
-Con la clave definida, `/orders/from-bag/{bagId}` comprueba en Stripe que el pago está completado y por el importe correcto antes de crear el pedido. Guía completa: [11 - Stripe](11-stripe.md).
+1. Activa la cuenta de Stripe (datos fiscales y cuenta bancaria).
+2. En Odoo, **Kora > Configuración > Stripe**: claves `pk_live_...` y `sk_live_...`, estado **Habilitado**, **Publicado** marcado. (También puedes ponerlas en `.env` como `STRIPE_PUBLISHABLE_KEY` y `STRIPE_SECRET_KEY` y hacer `docker compose up -d`.)
+3. En el mismo formulario pulsa **Generar su webhook**: Odoo crea en Stripe el endpoint `https://api.tudominio.com/payment/stripe/webhook` y guarda su secreto. Para hacerlo a mano, mira [11 - Stripe](11-stripe.md), punto 4.
+4. Haz una compra real pequeña y reembólsala desde Odoo.
 
-## 7b. Imágenes en Cloudinary (opcional)
+Sin Stripe activo nadie puede pagar ni se crean pedidos. No definas `KORA_ALLOW_UNPAID_ORDERS` en producción.
 
-Para guardar las fotos nuevas en Cloudinary, como hacía Spring en producción, rellena `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET` (Cloudinary > Settings > API Keys) y reinicia. Sin ellas las fotos se guardan en Odoo y entran en las copias de seguridad.
+## 7b. Login con Google y Facebook
+
+Google ([console.cloud.google.com](https://console.cloud.google.com) > APIs y servicios > Credenciales > Crear ID de cliente OAuth > Aplicación web):
+
+- Orígenes autorizados: `https://tudominio.com`
+- URI de redirección: `https://tudominio.com/api/auth/callback/google`
+- El ID va en la web (`GOOGLE_CLIENT_ID`, con su secreto `GOOGLE_CLIENT_SECRET`) y en Odoo (**Ajustes > Kora > Inicio de sesión con redes sociales** o `GOOGLE_CLIENT_ID` en `.env`).
+
+Facebook ([developers.facebook.com](https://developers.facebook.com) > Mis apps > Crear app > Inicio de sesión con Facebook):
+
+- URI de redirección OAuth válida: `https://tudominio.com/api/auth/callback/facebook`
+- Permisos: `email` y `public_profile`. Pasa la app a modo **Activo** para que entre cualquier persona.
+- El ID y la clave secreta van en la web (`FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`) y en Odoo (**Ajustes > Kora** o `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`).
+
+## 7c. Fotos
+
+Las fotos de productos y de perfil se guardan en Odoo y entran en las copias de seguridad. No hace falta ningún servicio externo.
 
 ## 8. Copias de seguridad
 
@@ -194,9 +210,11 @@ Para guardar las fotos nuevas en Cloudinary, como hacía Spring en producción, 
 - [ ] HTTPS activo y `proxy_mode = True`
 - [ ] `workers` configurados según el servidor
 - [ ] Copias diarias automáticas y fuera del servidor
-- [ ] `KORA_PUBLIC_URL`, `KORA_FRONTEND_URL` y `KORA_OAUTH_SECRET` definidos
+- [ ] `KORA_PUBLIC_URL` y `KORA_FRONTEND_URL` definidos
+- [ ] Google y Facebook configurados en la web y en Odoo
 - [ ] SMTP real configurado
-- [ ] Stripe en modo live con webhook firmado
+- [ ] Stripe habilitado en Odoo con claves live y webhook creado
+- [ ] `KORA_ALLOW_UNPAID_ORDERS` vacío
 - [ ] `ODOO_PROXY_MODE=True`
 - [ ] Datos de Spring importados ([12 - Migración](12-migracion-datos.md))
 - [ ] Cortafuegos con solo los puertos 22, 80 y 443 abiertos

@@ -65,7 +65,7 @@ CORS: se permite el origen `KORA_FRONTEND_URL`, con credenciales, para todos los
 | POST | `/auth/check-username` | Público | `{username}` | `true` / `false` (disponible) |
 | POST | `/auth/register` | Público | `{name, username, email, password}` | Usuario |
 | POST | `/auth/login` | Público | `{email, password}` | `{token}` |
-| POST | `/auth/oauth-login` | Público + `X-Kora-OAuth-Secret` | `{email, name, provider, providerId, photoUrl}` | `{token}` |
+| POST | `/auth/oauth-login` | Público (+ `X-Kora-OAuth-Secret` si se define) | `{provider: "google" \| "facebook", accessToken}` | `{token}` |
 | POST | `/auth/change-password` | Usuario | `{currentPassword, newPassword}` | vacío |
 | POST | `/auth/forgot-password` | Público | `{email}` | vacío (siempre 200) |
 | POST | `/auth/reset-password` | Público | `{token, newPassword}` | vacío |
@@ -73,7 +73,9 @@ CORS: se permite el origen `KORA_FRONTEND_URL`, con credenciales, para todos los
 | POST | `/auth/2fa/resend` | Público | `{email}` | `{message}` |
 | POST | `/auth/2fa/verify` | Público | `{email, code}` | `{token}` |
 | GET | `/users/me` | Usuario | | Usuario |
-| PUT | `/users/me` | Usuario | `{name, username, email, address, photoURL}` (todos opcionales) | Usuario |
+| PUT | `/users/me` | Usuario | `{name, username, email, address, photoURL}` (todos opcionales). Si `photoURL` es una URL externa, Odoo descarga la foto y la guarda | Usuario |
+| POST | `/users/me/photo` | Usuario | `multipart/form-data`, campo `file` (imagen, máx. 10 MB) | Usuario |
+| GET | `/users/{id}/photo` | Público | | La foto de perfil (imagen) |
 
 Reglas:
 
@@ -81,6 +83,8 @@ Reglas:
 - Nombre de usuario: 3-20 caracteres `a-z`, `0-9`, `_`.
 - Código 2FA: 6 dígitos, válido 10 minutos, un solo uso.
 - Enlace de restablecer contraseña: `KORA_FRONTEND_URL/reset-password?token=...`, válido 30 minutos, un solo uso.
+- Login con Google o Facebook: la web envía el *access token* que le da Google o Facebook. Odoo lo comprueba con ellos (Google: que el token sea para `GOOGLE_CLIENT_ID` y el email esté verificado; Facebook: que el token sea de la app `FACEBOOK_APP_ID`) y saca el email de su respuesta, nunca de la web. Token falso o de otra app: `401`. Proveedor sin configurar: `503`. Si el usuario no existe se crea; si no tiene foto, se guarda en Odoo la de Google o Facebook.
+- Fotos de perfil: se guardan en Odoo (en el contacto del usuario). `photoUrl` es `KORA_PUBLIC_URL/users/{id}/photo?v=...`.
 
 Usuario:
 
@@ -110,10 +114,12 @@ Producto:
 {
   "id": 12, "name": "Zapatilla Nube", "description": "Ligera", "price": 79.95,
   "category": "Sneakers", "brand": "Kora", "gender": "UNISEX",
-  "images": ["https://res.cloudinary.com/...", "http://localhost:8069/web/image/45/foto.jpg"],
+  "images": ["http://localhost:8069/web/image/kora.product.image/45/image?unique=20261204133022"],
   "sizes": [{ "sizeId": 3, "size": "40", "stock": 5 }]
 }
 ```
+
+Todas las fotos están guardadas en Odoo y las sirve Odoo: no se usa ningún servicio externo. Si en `POST`/`PUT` se envían URLs externas en `images`, Odoo descarga cada foto y la guarda (si una no se puede descargar responde `400`). Las fotos subidas (`/products/{id}/images`) se comprueban: solo imágenes, máximo 10 MB.
 
 `gender`: `MEN`, `WOMEN`, `UNISEX` o `KIDS`. En `POST`/`PUT`, `sizes` es `[{size, stock}]` y sustituye las tallas existentes.
 
@@ -145,15 +151,23 @@ La cantidad está limitada por el stock disponible. `status`: `ACTIVE`, `PAID`, 
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
-| POST | `/checkout/create-payment-intent/{bagId}` | Público | Crea el PaymentIntent de Stripe. Devuelve `{clientSecret}` |
-| POST | `/stripe/webhook` | Stripe (firma) | Marca la bolsa como pagada y crea el pedido |
-| POST | `/orders/from-bag/{bagId}` | Usuario | Crea el pedido `{shippingAddress}` (opcional). Idempotente |
-| GET | `/orders?year=` | Usuario | Pedidos del usuario |
+| POST | `/checkout/create-payment-intent/{bagId}` | Usuario (dueño de la bolsa) | Crea o actualiza el pedido en Odoo y su pago en Stripe. Devuelve `{clientSecret, publishableKey, orderId, reference, amount}` |
+| POST | `/payment/stripe/webhook` | Stripe (firma) | Webhook del módulo oficial de Stripe de Odoo: confirma el pago, el pedido y la factura |
+| POST | `/stripe/webhook` | Stripe (firma) | Igual que el anterior (se mantiene por compatibilidad) |
+| POST | `/orders/from-bag/{bagId}` | Usuario (dueño de la bolsa) | Devuelve el pedido ya pagado `{shippingAddress}` (opcional). Idempotente |
+| GET | `/orders?year=` | Usuario | Pedidos pagados del usuario |
 | GET | `/orders/{id}` | Usuario | Pedido propio |
 
-Flujo: bolsa → `create-payment-intent` → el frontend confirma el pago con Stripe → `from-bag` (y/o webhook). Si `STRIPE_SECRET_KEY` está definida, `from-bag` verifica en Stripe que el pago está `succeeded` y que el importe cobrado es el de la bolsa con su descuento (si no, `402`). Llamar a `from-bag` varias veces, o que llegue también el webhook, devuelve siempre el mismo pedido.
+Flujo (detalle en [11 - Stripe](11-stripe.md)):
 
-`create-payment-intent` cobra el total menos el código promocional guardado en la bolsa. Si la bolsa ya tiene un PaymentIntent sin pagar, lo reutiliza (y ajusta el importe) en vez de crear otro. Mínimo 0,50 € (`400`). Detalle en [11 - Stripe](11-stripe.md).
+1. `create-payment-intent`: Odoo crea el pedido `KOR-...` en estado presupuesto, una transacción de pago de Stripe y el PaymentIntent por el total del pedido (descuento incluido). Si se vuelve a llamar (por ejemplo tras aplicar un código), reutiliza el mismo pedido y el mismo PaymentIntent y ajusta el importe.
+2. La web muestra el formulario de Stripe con `publishableKey` y `clientSecret`; el cliente paga.
+3. Stripe avisa a Odoo por el webhook. Odoo comprueba firma, referencia e importe, confirma el pedido, crea la factura y registra el cobro.
+4. `from-bag` devuelve el pedido. Si el webhook aún no ha llegado, Odoo consulta el pago a Stripe en ese momento. Si el pago no está completo: `402`.
+
+Errores de `create-payment-intent`: `401` sin sesión (las bolsas de invitado deben iniciar sesión para pagar), `404` bolsa de otro usuario o inexistente, `400` bolsa pagada, vacía, caducada o total menor de 0,50 €, `503` Stripe no está activado en Odoo.
+
+Los pedidos sin pagar (presupuestos) no aparecen en `/orders` ni en el panel de administración: se ven en Odoo en **Kora > Cobros > Pagos sin completar** y se cancelan solos al caducar la bolsa.
 
 El pedido se numera `KOR-` + ID con 6 cifras (`KOR-000021`), igual en la web, los correos, la factura y Odoo.
 
@@ -277,4 +291,4 @@ curl -s -X POST $API/orders/from-bag/$BAG -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" -d '{"shippingAddress":"Calle 1, Madrid"}'
 ```
 
-Sin `STRIPE_SECRET_KEY` (desarrollo) el pedido se crea sin pagar; con ella, hay que completar el pago antes.
+Este ejemplo solo funciona en desarrollo con `KORA_ALLOW_UNPAID_ORDERS=1` (crea el pedido sin pagar). Normalmente `from-bag` responde `402` hasta que el pago se completa en Stripe.

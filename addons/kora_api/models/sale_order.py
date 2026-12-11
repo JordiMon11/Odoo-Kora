@@ -21,6 +21,9 @@ MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
           "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 VAT_RATE = 0.21
 
+# Estados de un PaymentIntent que todavía se pueden pagar y modificar
+REUSABLE_INTENT_STATES = ("requires_payment_method", "requires_confirmation", "requires_action")
+
 PAYMENT_STATES = [
     ("none", "Sin pago"),
     ("pending", "Pendiente"),
@@ -45,8 +48,8 @@ class SaleOrder(models.Model):
     kora_legacy_id = fields.Integer("ID en Spring", copy=False, index=True, readonly=True)
 
     def _compute_kora_stripe_url(self):
-        key = self.env["ir.config_parameter"].sudo().get_param("kora.stripe_secret_key") or ""
-        prefix = "https://dashboard.stripe.com/test" if key.startswith("sk_test") else "https://dashboard.stripe.com"
+        provider = self.env["payment.provider"].sudo().search([("code", "=", "stripe")], limit=1)
+        prefix = "https://dashboard.stripe.com/test" if provider.state == "test" else "https://dashboard.stripe.com"
         for order in self:
             order.kora_stripe_url = f"{prefix}/payments/{order.kora_payment_intent}" if order.kora_payment_intent else False
 
@@ -69,19 +72,7 @@ class SaleOrder(models.Model):
     def kora_discount_product(self):
         return self.env.ref("kora_api.product_kora_discount").sudo().product_variant_id
 
-    @api.model
-    def kora_create_from_bag(self, bag, user, shipping_address=None, payment=None):
-        """Crea y confirma el pedido de una bolsa pagada. Si ya existe, lo devuelve.
-
-        payment: {"intent_id", "amount", "discount"} del pago de Stripe, o None sin Stripe.
-        """
-        if bag.order_id:
-            if shipping_address and not bag.order_id.kora_shipping_address:
-                bag.order_id.kora_shipping_address = shipping_address
-            return bag.order_id
-        if not bag.line_ids:
-            raise UserError(_("La bolsa está vacía"))
-
+    def _kora_lines_from_bag(self, bag):
         lines = [
             fields.Command.create({
                 "product_id": line.product_id.id,
@@ -91,39 +82,151 @@ class SaleOrder(models.Model):
             })
             for line in bag.line_ids
         ]
-        discount = bag.discount_amount
-        if payment and payment.get("discount") is not None:
-            discount = payment["discount"]
-        promotion = bag.promotion_id if discount else self.env["kora.promotion"]
-        if promotion:
+        if bag.discount_amount:
             lines.append(fields.Command.create({
                 "product_id": self.kora_discount_product().id,
-                "name": _("Descuento %s", promotion.code),
+                "name": _("Descuento %s", bag.promotion_id.code),
                 "product_uom_qty": 1,
-                "price_unit": -discount,
+                "price_unit": -bag.discount_amount,
                 "tax_ids": [fields.Command.clear()],
             }))
+        return lines
 
-        intent_id = (payment or {}).get("intent_id") or False
-        order = self.sudo().create({
+    @api.model
+    def kora_prepare_from_bag(self, bag, user, shipping_address=None):
+        """Pedido de la bolsa en estado presupuesto, con las líneas al día.
+
+        El pedido existe en Odoo antes del pago: el cobro de Stripe se hace sobre él y, al
+        confirmarse el pago, Odoo lo confirma, crea la factura y registra el pago.
+        Si el pedido ya está confirmado se devuelve sin cambios.
+        """
+        if not bag.line_ids:
+            raise UserError(_("La bolsa está vacía"))
+        order = self.sudo().search([("kora_bag_id", "=", bag.id)], limit=1)
+        if order and order.state not in ("draft", "sent"):
+            return order
+        promotion = bag.promotion_id if bag.discount_amount else self.env["kora.promotion"]
+        values = {
             "partner_id": user.partner_id.id,
             "kora_user_id": user.id,
-            "kora_bag_id": bag.id,
-            "kora_shipping_address": shipping_address or user.partner_id.street or False,
+            "kora_shipping_address": shipping_address or order.kora_shipping_address or user.partner_id.street or False,
             "kora_promotion_id": promotion.id or False,
-            "kora_discount": discount if promotion else 0.0,
-            "kora_payment_intent": intent_id,
-            "kora_payment_state": "paid" if intent_id else "none",
-            "kora_amount_paid": payment["amount"] if intent_id else 0.0,
-            "order_line": lines,
-        })
-        order._kora_apply_number()
-        order.action_confirm()
-        if promotion:
-            promotion.sudo().current_uses += 1
-        bag.write({"state": "PAID", "order_id": order.id, "user_id": user.id})
-        order._kora_send_mail("kora_api.mail_template_order_confirmation")
+            "kora_discount": bag.discount_amount if promotion else 0.0,
+        }
+        if order:
+            order.write({**values, "order_line": [fields.Command.clear()] + self._kora_lines_from_bag(bag)})
+        else:
+            order = self.sudo().create({**values, "kora_bag_id": bag.id, "order_line": self._kora_lines_from_bag(bag)})
+            order._kora_apply_number()
+        if not bag.user_id:
+            bag.user_id = user
         return order
+
+    @api.model
+    def kora_create_from_bag(self, bag, user, shipping_address=None):
+        """Crea y confirma el pedido SIN cobro. Solo para desarrollo (kora.allow_unpaid_orders)."""
+        if bag.order_id:
+            return bag.order_id
+        order = self.kora_prepare_from_bag(bag, user, shipping_address)
+        if order.state in ("draft", "sent"):
+            order.action_confirm()
+        return order
+
+    # ── Confirmación (por el pago de Stripe o sin cobro en desarrollo) ───────
+
+    def action_confirm(self):
+        result = super().action_confirm()
+        self.filtered("kora_bag_id")._kora_after_confirm()
+        return result
+
+    def _kora_after_confirm(self):
+        """Lo que hacía Spring al crear el pedido: cerrar la bolsa, contar el código y enviar el correo."""
+        for order in self.sudo():
+            tx = order.transaction_ids.filtered(lambda t: t.state in ("done", "authorized")).sorted("id")[-1:]
+            order.write({
+                "kora_payment_intent": tx.provider_reference or False,
+                "kora_payment_state": "paid" if tx else "none",
+                "kora_amount_paid": tx.amount if tx else 0.0,
+            })
+            if order.kora_promotion_id:
+                order.kora_promotion_id.current_uses += 1
+            order.kora_bag_id.write({
+                "state": "PAID",
+                "order_id": order.id,
+                "user_id": order.kora_user_id.id,
+                "stripe_payment_intent": tx.provider_reference or False,
+            })
+            order._kora_send_mail("kora_api.mail_template_order_confirmation")
+
+    def _send_order_confirmation_mail(self):
+        # Los pedidos de la tienda usan el correo de KORA (enviado en _kora_after_confirm)
+        return super(SaleOrder, self.filtered(lambda o: not o.kora_bag_id))._send_order_confirmation_mail()
+
+    def _send_payment_succeeded_for_order_mail(self):
+        return super(SaleOrder, self.filtered(lambda o: not o.kora_bag_id))._send_payment_succeeded_for_order_mail()
+
+    # ── Pago con Stripe (módulo payment_stripe de Odoo) ──────────────────────
+
+    @api.model
+    def kora_stripe_provider(self):
+        """Proveedor de pago Stripe de Odoo, si está activo (modo prueba o producción)."""
+        return self.env["payment.provider"].sudo().search([
+            ("code", "=", "stripe"),
+            ("state", "in", ("enabled", "test")),
+            ("company_id", "=", self.env.company.id),
+        ], limit=1)
+
+    def kora_transaction(self):
+        """Última transacción de Stripe del pedido que no está cancelada ni en error."""
+        self.ensure_one()
+        return self.sudo().transaction_ids.filtered(
+            lambda t: t.provider_code == "stripe" and t.state not in ("cancel", "error")
+        ).sorted("id")[-1:]
+
+    def kora_payment_intent_for_checkout(self):
+        """Devuelve (transacción, PaymentIntent) para cobrar el pedido. Reutiliza el abierto."""
+        self.ensure_one()
+        provider = self.kora_stripe_provider()
+        tx = self.kora_transaction()
+        if tx and tx.state != "draft":
+            raise UserError(_("Este pedido ya tiene un pago en curso o completado"))
+        if tx and tx.provider_reference:
+            intent = tx._kora_sync_amount()
+            if intent.get("status") in REUSABLE_INTENT_STATES:
+                return tx, intent
+            tx._set_canceled()
+        tx = self.env["payment.transaction"].sudo().create({
+            "provider_id": provider.id,
+            "payment_method_id": self.env.ref("payment.payment_method_card").id,
+            "reference": self.env["payment.transaction"].sudo()._compute_reference(
+                "stripe", sale_order_ids=[fields.Command.set(self.ids)]),
+            "amount": self.amount_total,
+            "currency_id": self.currency_id.id,
+            "partner_id": self.partner_id.id,
+            "sale_order_ids": [fields.Command.set(self.ids)],
+            "operation": "online_direct",
+        })
+        intent = tx._stripe_create_intent()
+        if not intent:
+            raise UserError(tx.state_message or _("Stripe no ha podido crear el pago"))
+        tx.provider_reference = intent["id"]
+        return tx, intent
+
+    def kora_check_payment(self):
+        """Pregunta a Stripe por el pago y lo procesa si el webhook aún no lo ha hecho.
+
+        Odoo comprueba el importe y la moneda; si el pago está completado, confirma el pedido,
+        crea la factura y registra el cobro (post-procesado de la transacción).
+        """
+        self.ensure_one()
+        tx = self.kora_transaction()
+        if not tx:
+            return tx
+        if tx.state in ("draft", "pending") and tx.provider_reference:
+            tx._kora_fetch_and_process()
+        if tx.state in ("done", "authorized") and not tx.is_post_processed:
+            tx._post_process()
+        return tx
 
     # ── Estado ──────────────────────────────────────────────────────────────
 

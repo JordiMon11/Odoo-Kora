@@ -18,14 +18,15 @@ x-odoo-common: &odoo-common
     ODOO_UPDATE_MODULES: ${ODOO_UPDATE_MODULES-kora_api}
     ODOO_PROXY_MODE: ${ODOO_PROXY_MODE:-False}
     KORA_PUBLIC_URL: ${KORA_PUBLIC_URL:-http://localhost:8069}
-    KORA_FRONTEND_URL: ${KORA_FRONTEND_URL:-http://localhost:3000}
+    KORA_FRONTEND_URL: ${KORA_FRONTEND_URL:-}
     KORA_JWT_SECRET: ${KORA_JWT_SECRET:-}
-    KORA_MAIL_FROM: ${KORA_MAIL_FROM:-KORA <koramailhelp@gmail.com>}
-    KORA_HELP_EMAIL: ${KORA_HELP_EMAIL:-koramailhelp@gmail.com}
-    KORA_RATE_LIMIT: ${KORA_RATE_LIMIT:-1}
-    CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
-    CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
-    CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+    KORA_MAIL_FROM: ${KORA_MAIL_FROM:-}
+    KORA_HELP_EMAIL: ${KORA_HELP_EMAIL:-}
+    KORA_RATE_LIMIT: ${KORA_RATE_LIMIT:-}
+    KORA_ALLOW_UNPAID_ORDERS: ${KORA_ALLOW_UNPAID_ORDERS:-}
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    FACEBOOK_APP_ID: ${FACEBOOK_APP_ID:-}
+    FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
     SPRING_DB_HOST: ${SPRING_DB_HOST:-db}
     SPRING_DB_PORT: ${SPRING_DB_PORT:-5432}
     SPRING_DB_NAME: ${SPRING_DB_NAME:-kora_spring}
@@ -33,6 +34,7 @@ x-odoo-common: &odoo-common
     SPRING_DB_PASSWORD: ${SPRING_DB_PASSWORD:-}
     KORA_ADMIN_SETUP_SECRET: ${KORA_ADMIN_SETUP_SECRET:-}
     KORA_OAUTH_SECRET: ${KORA_OAUTH_SECRET:-}
+    STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
     STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
     STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
     SMTP_HOST: ${SMTP_HOST:-mailpit}
@@ -103,7 +105,7 @@ services:
     image: stripe/stripe-cli:latest
     profiles: ["stripe"]
     restart: unless-stopped
-    command: ["listen", "--forward-to", "http://odoo:8069/stripe/webhook", "--events", "payment_intent.succeeded"]
+    command: ["listen", "--forward-to", "http://odoo:8069/payment/stripe/webhook", "--events", "payment_intent.succeeded,payment_intent.amount_capturable_updated,payment_intent.payment_failed,charge.refunded,charge.refund.updated"]
     environment:
       STRIPE_API_KEY: ${STRIPE_SECRET_KEY:-}
     depends_on:

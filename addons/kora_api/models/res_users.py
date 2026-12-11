@@ -1,10 +1,16 @@
+import base64
+import logging
 import re
 import secrets
+import time
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessDenied, ValidationError
 
+from ..tools import images as image_tools
 from ..tools.legacy_password import bcrypt_matches
+
+_logger = logging.getLogger(__name__)
 
 USERNAME_PATTERN = re.compile(r"^[a-zA-Z0-9_]{3,20}$")
 PASSWORD_PATTERN = re.compile(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{6,}$")
@@ -19,7 +25,7 @@ class ResUsers(models.Model):
         string="Rol Kora",
         default="user",
     )
-    kora_photo_url = fields.Char("Foto Kora")
+    kora_photo_url = fields.Char("Foto Kora", help="Dirección pública de la foto de perfil, servida por Odoo.")
     kora_customer = fields.Boolean("Cliente Kora", help="Usuario creado desde la tienda Kora.")
     kora_legacy_hash = fields.Char("Contraseña de Spring (BCrypt)", copy=False, groups="base.group_system",
                                    help="Se usa solo en el primer acceso y después se borra.")
@@ -29,6 +35,37 @@ class ResUsers(models.Model):
         "UNIQUE(kora_username)",
         "El nombre de usuario ya está en uso.",
     )
+
+    # ── Foto de perfil (guardada en Odoo, como imagen del contacto) ──────────
+
+    def _kora_photo_path(self):
+        return f"/users/{self.id}/photo"
+
+    def kora_set_photo(self, content):
+        """Guarda la foto de perfil dentro de Odoo y actualiza su dirección pública."""
+        self.ensure_one()
+        user = self.sudo()
+        user.partner_id.image_1920 = base64.b64encode(content) if content else False
+        if content:
+            base = self.env["ir.config_parameter"].sudo().get_param("web.base.url", "").rstrip("/")
+            user.kora_photo_url = f"{base}{self._kora_photo_path()}?v={int(time.time())}"
+        else:
+            user.kora_photo_url = False
+
+    def kora_set_photo_from_url(self, url):
+        """Foto recibida como URL (Google, Facebook, la web antigua...): se copia a Odoo."""
+        self.ensure_one()
+        if not url:
+            self.kora_set_photo(None)
+            return
+        if self._kora_photo_path() in url:
+            return  # ya es la foto guardada en Odoo
+        try:
+            content, _name = image_tools.download(url)
+        except image_tools.ImageError as exc:
+            _logger.warning("No se pudo copiar la foto de perfil: %s", exc)
+            return
+        self.kora_set_photo(content)
 
     @api.constrains("kora_username")
     def _check_kora_username(self):

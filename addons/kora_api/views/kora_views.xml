@@ -16,11 +16,34 @@
                             <field name="kora_gender"/>
                         </group>
                     </group>
-                    <field name="kora_image_ids">
-                        <list editable="bottom">
-                            <field name="sequence" widget="handle"/>
-                            <field name="url" widget="url"/>
-                        </list>
+                    <separator string="Fotos de la tienda"/>
+                    <div class="text-muted mb-2">La primera foto es la principal. Arrastra para cambiar el orden.</div>
+                    <button name="action_kora_download_external_images" type="object" class="btn-secondary mb-2"
+                            string="Copiar fotos externas a Odoo" icon="fa-download"
+                            invisible="not kora_has_external_images"/>
+                    <field name="kora_has_external_images" invisible="1"/>
+                    <field name="kora_image_ids" mode="kanban" context="{'default_product_tmpl_id': id}">
+                        <kanban>
+                            <field name="sequence"/>
+                            <field name="external_url"/>
+                            <templates>
+                                <t t-name="card" class="p-0">
+                                    <field name="image" widget="image" options="{'size': [180, 220]}" class="d-block mx-auto"/>
+                                    <div class="px-2 pb-1 small text-truncate">
+                                        <field name="name"/>
+                                        <span t-if="record.external_url.raw_value" class="badge text-bg-warning">Externa</span>
+                                    </div>
+                                </t>
+                            </templates>
+                        </kanban>
+                        <form string="Foto">
+                            <group>
+                                <field name="image" widget="image" options="{'size': [400, 400]}"/>
+                                <field name="name"/>
+                                <field name="sequence"/>
+                                <field name="external_url" invisible="not external_url"/>
+                            </group>
+                        </form>
                     </field>
                 </page>
             </xpath>
@@ -124,7 +147,17 @@
         <field name="res_model">sale.order</field>
         <field name="view_mode">list,form</field>
         <field name="view_id" ref="sale_order_list_kora"/>
-        <field name="domain">[("kora_user_id", "!=", False)]</field>
+        <field name="domain">[("kora_user_id", "!=", False), ("state", "=", "sale")]</field>
+        <field name="context">{"create": False}</field>
+    </record>
+
+    <!-- Presupuestos creados al abrir la página de pago y todavía sin pagar (o abandonados) -->
+    <record id="action_kora_pending_checkouts" model="ir.actions.act_window">
+        <field name="name">Pagos sin completar</field>
+        <field name="res_model">sale.order</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="sale_order_list_kora"/>
+        <field name="domain">[("kora_bag_id", "!=", False), ("state", "in", ("draft", "sent"))]</field>
         <field name="context">{"create": False}</field>
     </record>
 
@@ -367,6 +400,30 @@
     </record>
 
     <!-- Menú -->
+    <!-- Cobros: transacciones de Stripe y facturas de los pedidos de la tienda -->
+    <record id="action_kora_transactions" model="ir.actions.act_window">
+        <field name="name">Pagos de Stripe</field>
+        <field name="res_model">payment.transaction</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[("sale_order_ids.kora_bag_id", "!=", False)]</field>
+        <field name="context">{'create': False}</field>
+    </record>
+
+    <record id="action_kora_invoices" model="ir.actions.act_window">
+        <field name="name">Facturas</field>
+        <field name="res_model">account.move</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[("move_type", "=", "out_invoice"), ("line_ids.sale_line_ids.order_id.kora_bag_id", "!=", False)]</field>
+        <field name="context">{'create': False, 'default_move_type': 'out_invoice'}</field>
+    </record>
+
+    <record id="action_kora_stripe_provider" model="ir.actions.act_window">
+        <field name="name">Stripe</field>
+        <field name="res_model">payment.provider</field>
+        <field name="view_mode">form</field>
+        <field name="res_id" ref="payment.payment_provider_stripe"/>
+    </record>
+
     <menuitem id="menu_kora_root" name="Kora" sequence="5" groups="base.group_user"/>
     <menuitem id="menu_kora_orders" name="Pedidos" parent="menu_kora_root" action="action_kora_orders" sequence="10"/>
     <menuitem id="menu_kora_catalog" name="Catálogo" parent="menu_kora_root" sequence="20"/>
@@ -379,5 +436,12 @@
     <menuitem id="menu_kora_bags" name="Bolsas" parent="menu_kora_customers_root" action="action_kora_bags" sequence="20"/>
     <menuitem id="menu_kora_wishlist" name="Favoritos" parent="menu_kora_customers_root" action="action_kora_wishlist" sequence="30"/>
     <menuitem id="menu_kora_contact" name="Mensajes de contacto" parent="menu_kora_root" action="action_kora_contact_reports" sequence="40"/>
+    <menuitem id="menu_kora_payments_root" name="Cobros" parent="menu_kora_root" sequence="15" groups="base.group_system"/>
+    <menuitem id="menu_kora_transactions" name="Pagos de Stripe" parent="menu_kora_payments_root" action="action_kora_transactions" sequence="10"/>
+    <menuitem id="menu_kora_invoices" name="Facturas" parent="menu_kora_payments_root" action="action_kora_invoices" sequence="20"/>
+    <menuitem id="menu_kora_pending_checkouts" name="Pagos sin completar" parent="menu_kora_payments_root" action="action_kora_pending_checkouts" sequence="30"/>
+    <menuitem id="menu_kora_config" name="Configuración" parent="menu_kora_root" sequence="90" groups="base.group_system"/>
+    <menuitem id="menu_kora_settings" name="Ajustes" parent="menu_kora_config" action="action_kora_settings" sequence="10"/>
+    <menuitem id="menu_kora_stripe" name="Stripe" parent="menu_kora_config" action="action_kora_stripe_provider" sequence="20"/>
 
 </odoo>

@@ -7,7 +7,7 @@ Pasa a Odoo todo lo que hay en la base de datos PostgreSQL del backend Spring, p
 | Spring (tabla) | Odoo | Notas |
 |---|---|---|
 | `users` | Usuarios (Kora > Clientes) | Rol, dirección, foto. **La contraseña BCrypt se guarda aparte** y se convierte al formato de Odoo en el primer login: el cliente no nota nada |
-| `product`, `product_images`, `size`, `product_size` | Productos con tallas como variantes y stock por talla | **Mismo ID** que en Spring (`/search/12` sigue siendo el mismo producto). Las imágenes locales de Spring (`http://.../images/products/...`) se descargan a Odoo; las de Cloudinary se mantienen |
+| `product`, `product_images`, `size`, `product_size` | Productos con tallas como variantes y stock por talla | **Mismo ID** que en Spring (`/search/12` sigue siendo el mismo producto). Las imágenes locales de Spring (`http://.../images/products/...`) y las de Cloudinary **se descargan y se guardan en Odoo**. Si alguna no se puede descargar se guarda su URL y se puede copiar más tarde con el botón **Copiar fotos externas a Odoo** del producto |
 | `review` | Reseñas | Con su fecha |
 | `wishlist` | Favoritos | Con su fecha |
 | `promotions` | Promociones | Con sus usos actuales |

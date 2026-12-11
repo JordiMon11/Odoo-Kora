@@ -61,7 +61,7 @@ Criterio: si Odoo ya tiene un modelo para ese concepto, se usa y se amplía con 
 | Rol | `users.role` | `res.users.kora_role` (`user`/`admin`) | El rol de la tienda es independiente de los permisos internos de Odoo |
 | Producto | `products` | `product.template` | Precio, descripción y categoría nativos; se ve en Ventas |
 | Talla y stock | `sizes`, `product_sizes` | Atributo **Talla** + variante `product.product` con `kora_stock` | Cada talla es una variante vendible; el pedido apunta a la talla exacta |
-| Imágenes | `product_images` | `kora.product.image` + `ir.attachment` | Admite URLs de Cloudinary existentes e imágenes subidas a Odoo |
+| Imágenes | `product_images` | `kora.product.image` (campo imagen) | Desde la versión 4.0 todas las fotos se guardan en Odoo; las URLs externas se descargan |
 | Bolsa | `bags`, `bag_items` | `kora.bag`, `kora.bag.line` | Es un carrito temporal con reserva de stock; no es un pedido |
 | Pedido | `orders`, `order_items` | `sale.order`, `sale.order.line` | Pedido de venta confirmado; aparece en Ventas con cliente y líneas |
 | Estado de envío | `orders.status` | `sale.order.kora_status` | Odoo no tiene estados de envío sin el módulo de Inventario |

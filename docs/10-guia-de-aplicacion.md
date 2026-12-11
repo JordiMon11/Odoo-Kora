@@ -6,7 +6,14 @@ Esquemas: [09 - Esquemas](09-esquemas.md). Lista completa de problemas: [08 - Pl
 
 ## Estado
 
-Las fases 1, 2, 3 y 4 están hechas con las opciones recomendadas (D1 A, D2 A, D3 A, D4 A, D5 A con Cloudinary opcional, D7 A, D9 A). Las fases 1-4 ya no requieren trabajo de código:
+Las fases 1, 2, 3 y 4 están hechas con las opciones recomendadas (D1 A, D2 A, D3 A, D4 A, D5 A, D7 A, D9 A). Las fases 1-4 ya no requieren trabajo de código.
+
+> **Versión 4.0.** Después de esta guía se cambiaron tres cosas, y donde esta guía diga otra cosa manda lo nuevo:
+> - **Pagos**: los gestiona el módulo oficial de Stripe de Odoo. Las claves van en Odoo (Kora > Configuración > Stripe) y el webhook es `/payment/stripe/webhook`. Ver [11 - Stripe](11-stripe.md).
+> - **Fotos**: todas se guardan en Odoo. Ya no se usa Cloudinary (las opciones B y C de D5 quedan descartadas).
+> - **Google y Facebook**: Odoo comprueba el token con Google o Facebook. `KORA_OAUTH_SECRET` pasa a ser opcional. Ver [Guía de puesta en marcha](funcional/GUIA-PUESTA-EN-MARCHA.md).
+
+Pendiente:
 
 - Fase 2: aplicar `frontend/kora-frontend-odoo.patch` en el repositorio de la web ([instrucciones](../frontend/README.md)).
 - Fase 4: ejecutar `./scripts/migrate-spring.sh` con el volcado de Spring ([12 - Migración de datos](12-migracion-datos.md)).
@@ -270,9 +277,9 @@ Gmail limita unos 500 envíos al día. Si la tienda crece, cambia a Brevo o simi
 
 ### 5.3 Stripe
 
-1. `STRIPE_SECRET_KEY=sk_live_...` en el `.env` del servidor.
-2. En Stripe > Developers > Webhooks: endpoint `https://api.tudominio.com/stripe/webhook`, evento `payment_intent.succeeded`.
-3. Su secreto de firma en `STRIPE_WEBHOOK_SECRET`.
+1. En Odoo, Kora > Configuración > Stripe: claves `pk_live_...` y `sk_live_...`, estado Habilitado.
+2. Botón **Generar su webhook** (crea `https://api.tudominio.com/payment/stripe/webhook`).
+3. Compra de prueba y reembolso ([11 - Stripe](11-stripe.md)).
 
 ### 5.4 Variables del servidor
 

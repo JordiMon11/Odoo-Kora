@@ -44,24 +44,49 @@ try:
 except AccessDenied:
     pass
 
-# Parámetros de Kora: el .env es la fuente de verdad
+# Parámetros de Kora. Todo se puede cambiar después en Odoo (Ajustes > Kora).
+# Una variable del .env con valor sustituye a lo guardado en Odoo; vacía, no toca nada.
 params = env["ir.config_parameter"].sudo()
 mapping = {
     "kora.frontend_url": "KORA_FRONTEND_URL",
     "kora.mail_from": "KORA_MAIL_FROM",
-    "kora.stripe_secret_key": "STRIPE_SECRET_KEY",
-    "kora.stripe_webhook_secret": "STRIPE_WEBHOOK_SECRET",
     "kora.admin_setup_secret": "KORA_ADMIN_SETUP_SECRET",
     "kora.oauth_secret": "KORA_OAUTH_SECRET",
     "kora.help_email": "KORA_HELP_EMAIL",
     "kora.rate_limit": "KORA_RATE_LIMIT",
-    "kora.cloudinary_cloud_name": "CLOUDINARY_CLOUD_NAME",
-    "kora.cloudinary_api_key": "CLOUDINARY_API_KEY",
-    "kora.cloudinary_api_secret": "CLOUDINARY_API_SECRET",
+    "kora.allow_unpaid_orders": "KORA_ALLOW_UNPAID_ORDERS",
+    "kora.google_client_id": "GOOGLE_CLIENT_ID",
+    "kora.facebook_app_id": "FACEBOOK_APP_ID",
+    "kora.facebook_app_secret": "FACEBOOK_APP_SECRET",
 }
-defaults = {"kora.help_email": "koramailhelp@gmail.com", "kora.rate_limit": "1"}
+defaults = {
+    "kora.help_email": "koramailhelp@gmail.com",
+    "kora.mail_from": "KORA <koramailhelp@gmail.com>",
+    "kora.frontend_url": "http://localhost:3000",
+    "kora.rate_limit": "1",
+}
 for key, var in mapping.items():
-    params.set_param(key, os.environ.get(var) or defaults.get(key, ""))
+    value = os.environ.get(var)
+    if value:
+        params.set_param(key, value)
+    elif key in defaults and not params.get_param(key):
+        params.set_param(key, defaults[key])
+
+# Stripe: las claves se guardan en el proveedor de pago Stripe de Odoo (Facturación > Configuración
+# > Proveedores de pago). Si vienen en el .env, se copian ahí y se activa el modo que corresponde.
+stripe_values = {
+    "stripe_publishable_key": os.environ.get("STRIPE_PUBLISHABLE_KEY"),
+    "stripe_secret_key": os.environ.get("STRIPE_SECRET_KEY"),
+    "stripe_webhook_secret": os.environ.get("STRIPE_WEBHOOK_SECRET"),
+}
+stripe_values = {field: value for field, value in stripe_values.items() if value}
+provider = env.ref("payment.payment_provider_stripe", raise_if_not_found=False)
+if provider and stripe_values:
+    provider.write(stripe_values)
+    if provider.stripe_secret_key and provider.stripe_publishable_key:
+        live = provider.stripe_secret_key.startswith("sk_live")
+        provider.write({"state": "enabled" if live else "test", "is_published": True})
+        print(f"[kora] Stripe activado en modo {'producción' if live else 'prueba'}")
 
 jwt_secret = os.environ.get("KORA_JWT_SECRET") or params.get_param("kora.jwt_secret") or secrets.token_urlsafe(48)
 params.set_param("kora.jwt_secret", jwt_secret)

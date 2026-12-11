@@ -6,6 +6,8 @@
 | Alcance | Backend Odoo (`kora_api`), frontend Next.js (`KoraWeb/KoraFrontend`) y puesta en producción |
 | Complementa a | [07 - Informe de migración](07-informe-migracion.md) |
 
+> **Estado (11/12/2026, versión 4.0):** todos los puntos de código de este plan están hechos. Además, las compras pasan por Odoo con su módulo oficial de Stripe, las fotos se guardan en Odoo (sin Cloudinary) y el login con Google y Facebook lo comprueba Odoo. Queda la puesta en marcha: claves reales, servidor y migración de datos ([Documentación funcional](funcional/DOCUMENTACION-FUNCIONAL.md), apartado "Qué falta").
+
 ## 1. Resumen
 
 La API está migrada y probada contra una instalación real de Odoo, pero **todavía no está lista para sustituir a Spring en producción**. Faltan tres bloques:
@@ -33,7 +35,7 @@ Prioridades:
 | O4 Intentos del 2FA | Hecho | 5 fallos anulan el código |
 | O5 Límite de peticiones | Hecho | `kora.rate.limit`, `KORA_RATE_LIMIT` |
 | O6 Promociones en el cobro | Hecho | Bolsa, PaymentIntent, línea de descuento, `currentUses` |
-| O7, O8 Cloudinary | Hecho (opcional) | Se activa con `CLOUDINARY_*`; sin claves, en Odoo |
+| O7, O8 Cloudinary | Sustituido (4.0) | Ya no se usa Cloudinary: todas las fotos se guardan en Odoo |
 | O9 `check-email` | Aceptado | Necesario para la web; limitado por O5 |
 | O10 Impuestos | Sin cambios | Precios con IVA incluido, como Spring; la factura desglosa el 21 % |
 | O11 Inventario | Sin cambios | Se mantiene el stock por talla de Spring |
@@ -100,7 +102,7 @@ Estos fallos ya existían con Spring.
 Decisiones que tienes que tomar tú:
 
 - Contraseñas: opción A (transparente) u opción B (restablecer).
-- Imágenes nuevas: en Odoo o en Cloudinary.
+- Imágenes: todas en Odoo (desde la versión 4.0).
 - Servidor de producción.
 - Regla de las promociones: si se pueden acumular y si se aplican antes o después del envío.
 

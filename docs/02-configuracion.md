@@ -27,21 +27,27 @@ Al arrancar, `docker/entrypoint.sh` genera el `odoo.conf` definitivo sustituyend
 
 ### Variables de la tienda Kora
 
-Se copian a los parámetros del sistema de Odoo (`ir.config_parameter`, claves `kora.*`) en cada arranque.
+Se copian a los parámetros del sistema de Odoo (`ir.config_parameter`, claves `kora.*`) en cada arranque. Solo se escriben las que tienen valor: si una variable está vacía se respeta lo que se haya guardado en Odoo.
+
+La mayoría también se pueden cambiar sin tocar el `.env`, desde Odoo: **Ajustes > Kora** (web, correo, Google y Facebook) y **Kora > Configuración > Stripe** (claves de pago).
+
+![Ajustes de Kora en Odoo](img/odoo-ajustes-kora.png)
 
 | Variable | Por defecto | Descripción |
 |---|---|---|
-| `KORA_PUBLIC_URL` | `http://localhost:8069` | URL pública de Odoo. Se usa en las URLs de las imágenes subidas |
+| `KORA_PUBLIC_URL` | `http://localhost:8069` | URL pública de Odoo. Se usa en las URLs de las fotos de productos y de perfil, que sirve Odoo |
 | `KORA_FRONTEND_URL` | `http://localhost:3000` | Origen permitido por CORS y base del enlace de restablecer contraseña |
 | `KORA_JWT_SECRET` | generada | Clave de firma de los JWT. Si está vacía se genera una al instalar y se conserva en la BD |
 | `KORA_MAIL_FROM` | `KORA <koramailhelp@gmail.com>` | Remitente de los correos. Ponlo entre comillas en `.env` por los signos `< >` |
 | `KORA_HELP_EMAIL` | `koramailhelp@gmail.com` | Correo de ayuda del pie de los correos y de la factura |
 | `KORA_RATE_LIMIT` | `1` | Límite de intentos en login, 2FA y recuperar contraseña. `0` lo desactiva |
 | `KORA_ADMIN_SETUP_SECRET` | vacío | Secreto de `/api/admin/promote`. Vacío: endpoint desactivado |
-| `KORA_OAUTH_SECRET` | vacío | Si se define, `/auth/oauth-login` exige la cabecera `X-Kora-OAuth-Secret` con este valor |
-| `STRIPE_SECRET_KEY` | vacío | Clave secreta de Stripe. Vacío: pagos desactivados y los pedidos no exigen pago |
-| `STRIPE_WEBHOOK_SECRET` | vacío | Secreto de firma del webhook `/stripe/webhook`. En local: `./scripts/stripe-webhook.sh` |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | vacío | Con las tres, las fotos subidas desde el panel van a Cloudinary (como Spring en producción) y se borran de allí al quitarlas. Vacío: se guardan en Odoo |
+| `KORA_OAUTH_SECRET` | vacío | Opcional. Si se define, `/auth/oauth-login` exige además la cabecera `X-Kora-OAuth-Secret` con este valor |
+| `GOOGLE_CLIENT_ID` | vacío | ID de cliente OAuth de Google (el mismo de la web). Odoo solo acepta tokens de Google emitidos para este cliente. Vacío: login con Google desactivado |
+| `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | vacío | ID y clave secreta de la app de Facebook (los mismos de la web). Vacío: login con Facebook desactivado |
+| `STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY` | vacío | Claves de Stripe. Al arrancar se copian al **proveedor de pago Stripe de Odoo** y lo activan (en modo prueba con `pk_test/sk_test`, habilitado con `pk_live/sk_live`). Sin ellas no se puede pagar |
+| `STRIPE_WEBHOOK_SECRET` | vacío | Secreto de firma del webhook de Odoo `/payment/stripe/webhook`. En local: `./scripts/stripe-webhook.sh` |
+| `KORA_ALLOW_UNPAID_ORDERS` | vacío | **Solo desarrollo.** `1` permite crear pedidos sin cobrar cuando Stripe no está activo. Nunca en producción |
 | `ODOO_PROXY_MODE` | `False` | `True` detrás de Nginx: Odoo lee la IP real del cliente (necesario para el límite de intentos) |
 | `SPRING_DB_*` | ver `.env.example` | Base de datos de Spring para `./scripts/migrate-spring.sh` ([12 - Migración](12-migracion-datos.md)) |
 

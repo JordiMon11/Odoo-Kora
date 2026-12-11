@@ -1,15 +1,8 @@
 """Pruebas de las funciones que igualan Odoo con Spring: número KOR, factura, correos,
-2FA, límites, promociones en el cobro de Stripe, contraseñas BCrypt y Cloudinary."""
-
-import hashlib
-import hmac
-import json
-import time
-from unittest.mock import patch
+2FA, límites, promociones y contraseñas BCrypt. El cobro con Stripe está en test_payment.py."""
 
 from odoo.tests import tagged
 
-from ..tools import cloudinary, stripe
 from ..tools.legacy_password import bcrypt_matches
 from .common import PASSWORD, KoraApiCase
 
@@ -17,48 +10,8 @@ from .common import PASSWORD, KoraApiCase
 SPRING_HASH = "$2a$10$K6BylIrDD95vSUWX4EYRt.v9Y.x3aDl.sg4PO9U.nf9IyZUh1vm/q"
 
 
-class FakeStripe:
-    """Sustituye a la API de Stripe guardando los PaymentIntent en memoria."""
-
-    def __init__(self):
-        self.intents = {}
-        self.created = 0
-
-    def create(self, secret_key, amount, currency, metadata):
-        self.created += 1
-        intent_id = f"pi_test_{self.created}"
-        self.intents[intent_id] = {
-            "id": intent_id, "amount": amount, "currency": currency, "metadata": dict(metadata),
-            "status": "requires_payment_method", "client_secret": f"{intent_id}_secret",
-        }
-        return dict(self.intents[intent_id])
-
-    def update(self, secret_key, intent_id, amount, metadata=None):
-        self.intents[intent_id]["amount"] = amount
-        self.intents[intent_id]["metadata"].update(metadata or {})
-        return dict(self.intents[intent_id])
-
-    def retrieve(self, secret_key, intent_id):
-        return dict(self.intents[intent_id])
-
-    def pay(self, intent_id):
-        intent = self.intents[intent_id]
-        intent.update(status="succeeded", amount_received=intent["amount"])
-        return dict(intent)
-
-
 @tagged("post_install", "-at_install", "kora_api")
 class TestParity(KoraApiCase):
-
-    def setUp(self):
-        super().setUp()
-        self.fake = FakeStripe()
-        for name, fake in (("create_payment_intent", self.fake.create),
-                           ("update_payment_intent", self.fake.update),
-                           ("retrieve_payment_intent", self.fake.retrieve)):
-            patcher = patch.object(stripe, name, side_effect=fake)
-            patcher.start()
-            self.addCleanup(patcher.stop)
 
     # ── utilidades ──────────────────────────────────────────────────────────
 
@@ -72,18 +25,6 @@ class TestParity(KoraApiCase):
         return self.env["kora.promotion"].create({
             "code": code, "discount_type": discount_type, "discount_value": value, **extra,
         })
-
-    def _enable_stripe(self):
-        params = self.env["ir.config_parameter"].sudo()
-        params.set_param("kora.stripe_secret_key", "sk_test_kora")
-        params.set_param("kora.stripe_webhook_secret", "whsec_kora")
-
-    def _webhook(self, intent):
-        payload = json.dumps({"type": "payment_intent.succeeded", "data": {"object": intent}})
-        timestamp = str(int(time.time()))
-        signature = hmac.new(b"whsec_kora", f"{timestamp}.{payload}".encode(), hashlib.sha256).hexdigest()
-        return self.url_open("/stripe/webhook", data=payload, method="POST",
-                             headers={"Stripe-Signature": f"t={timestamp},v1={signature}"})
 
     # ── número de pedido, correo y factura ──────────────────────────────────
 
@@ -193,93 +134,3 @@ class TestParity(KoraApiCase):
         self.call("POST", "/api/promotions/remove", {"bagId": bag_id})
         bag.invalidate_recordset()
         self.assertEqual(bag.amount_due, 50.0)
-
-    def test_stripe_charges_discounted_amount(self):
-        self._enable_stripe()
-        self._promo("KORA10", 10)
-        bag_id = self._bag_with(2)
-        secret = self.call("POST", f"/checkout/create-payment-intent/{bag_id}").json()["clientSecret"]
-        intent_id = secret.replace("_secret", "")
-        self.assertEqual(self.fake.intents[intent_id]["amount"], 10000)
-
-        # Al recargar la página de pago se reutiliza el mismo PaymentIntent
-        again = self.call("POST", f"/checkout/create-payment-intent/{bag_id}").json()["clientSecret"]
-        self.assertEqual(again, secret)
-        self.assertEqual(self.fake.created, 1)
-
-        # Aplicar el código actualiza el importe que cobrará Stripe
-        self.call("POST", "/api/promotions/apply", {"code": "KORA10", "orderTotal": 100, "bagId": bag_id})
-        self.assertEqual(self.fake.intents[intent_id]["amount"], 9000)
-        self.assertEqual(self.fake.intents[intent_id]["metadata"]["promoCode"], "KORA10")
-
-        # Sin pagar no hay pedido; pagado, sí, con el importe cobrado
-        self.assertEqual(self.call("POST", f"/orders/from-bag/{bag_id}", {}, user=self.customer).status_code, 402)
-        self.fake.pay(intent_id)
-        order = self.call("POST", f"/orders/from-bag/{bag_id}", {"shippingAddress": "Calle 2"}, user=self.customer).json()
-        self.assertEqual(order["total"], 90.0)
-        sale = self.env["sale.order"].browse(order["id"])
-        self.assertEqual((sale.kora_payment_state, sale.kora_amount_paid, sale.kora_payment_intent),
-                         ("paid", 90.0, intent_id))
-        self.assertIn("dashboard.stripe.com/test/payments/", sale.kora_stripe_url)
-
-    def test_stripe_amount_mismatch_rejected(self):
-        self._enable_stripe()
-        bag_id = self._bag_with(1)
-        secret = self.call("POST", f"/checkout/create-payment-intent/{bag_id}").json()["clientSecret"]
-        intent_id = secret.replace("_secret", "")
-        self.fake.intents[intent_id]["amount"] = 100  # 1 € en vez de 50 €
-        self.fake.pay(intent_id)
-        self.assertEqual(self.call("POST", f"/orders/from-bag/{bag_id}", {}, user=self.customer).status_code, 402)
-
-    def test_stripe_webhook_creates_order(self):
-        self._enable_stripe()
-        bag_id = self._bag_with(1, user=self.customer)
-        secret = self.call("POST", f"/checkout/create-payment-intent/{bag_id}").json()["clientSecret"]
-        intent = self.fake.pay(secret.replace("_secret", ""))
-
-        tampered = dict(intent, amount_received=1)
-        self.assertEqual(self._webhook(tampered).status_code, 200)
-        bag = self.env["kora.bag"].kora_get(bag_id)
-        self.assertFalse(bag.order_id, "Un pago por otro importe no crea pedido")
-
-        self.assertEqual(self._webhook(intent).status_code, 200)
-        bag.invalidate_recordset()
-        self.assertEqual(bag.state, "PAID")
-        self.assertTrue(bag.order_id.name.startswith("KOR-"))
-        self.assertEqual(bag.order_id.kora_amount_paid, 50.0)
-
-    def test_minimum_amount(self):
-        self._enable_stripe()
-        self._promo("GRATIS", 100)
-        bag_id = self._bag_with(1)
-        self.call("POST", "/api/promotions/apply", {"code": "GRATIS", "bagId": bag_id})
-        response = self.call("POST", f"/checkout/create-payment-intent/{bag_id}")
-        self.assertEqual(response.status_code, 400)
-
-    # ── Cloudinary ──────────────────────────────────────────────────────────
-
-    def test_cloudinary_helpers(self):
-        url = "https://res.cloudinary.com/demo/image/upload/v1712/kora/products/5/foto_abc.jpg"
-        self.assertEqual(cloudinary.public_id_from_url(url), "kora/products/5/foto_abc")
-        self.assertIsNone(cloudinary.public_id_from_url("http://localhost:8069/web/image/1/a.png"))
-        # Firma según la documentación de Cloudinary (parámetros ordenados + secreto, SHA-1)
-        self.assertEqual(cloudinary._sign({"public_id": "sample_image", "timestamp": 1315060510}, "abcd"),
-                         "b4ad47fb4e25c7bf5f92a20089f9db59bc302313")
-
-    def test_cloudinary_upload_when_configured(self):
-        params = self.env["ir.config_parameter"].sudo()
-        for key in ("cloud_name", "api_key", "api_secret"):
-            params.set_param(f"kora.cloudinary_{key}", "x")
-        cloud_url = "https://res.cloudinary.com/x/image/upload/v1/kora/products/1/a.png"
-        with patch.object(cloudinary, "upload", return_value=cloud_url) as upload, \
-                patch.object(cloudinary, "destroy", return_value=True) as destroy:
-            response = self.url_open(
-                f"/products/{self.product.id}/images",
-                files={"files": ("a.png", b"\x89PNG fake", "image/png")},
-                headers={"Authorization": f"Bearer {self.token(self.admin)}"},
-            )
-            self.assertEqual(response.status_code, 200, response.text)
-            self.assertIn(cloud_url, response.json()["images"])
-            upload.assert_called_once()
-            self.call("DELETE", f"/products/{self.product.id}/images", {"url": cloud_url}, user=self.admin)
-            destroy.assert_called_once()

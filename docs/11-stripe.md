@@ -1,82 +1,84 @@
-# 11 - Stripe: cómo colocarlo y que todo quede igual que con Spring
+# 11 - Stripe: cobros gestionados por Odoo
 
-Esta guía explica qué opciones hay para cobrar con Stripe usando Odoo, cuál se ha aplicado y cómo dejarlo funcionando en local y en producción.
+Cada compra de la tienda pasa por Odoo: el pedido se crea en Odoo, el cobro lo hace el **módulo oficial de Stripe de Odoo** (`payment_stripe`) y, cuando Stripe confirma el pago, Odoo confirma el pedido, crea la factura y registra el cobro en la contabilidad. La web solo muestra el formulario de tarjeta de Stripe.
 
-## 1. Cómo cobraba Spring
+![Pagos de Stripe en Odoo](img/odoo-pagos-stripe.png)
+
+## 1. Cómo funciona una compra
 
 | Paso | Quién | Qué pasa |
 |---|---|---|
-| 1 | Web (`/checkout`) | Llama a `POST /checkout/create-payment-intent/{bagId}` |
-| 2 | Backend | Crea un **PaymentIntent** en Stripe por el total de la bolsa, en EUR, con `metadata.bagId` |
-| 3 | Web | Muestra el **Payment Element** de Stripe con el `clientSecret` y llama a `stripe.confirmPayment` |
-| 4 | Stripe | Cobra y redirige a `/checkout/success` |
-| 5 | Web | `POST /orders/from-bag/{bagId}` crea el pedido |
-| 6 | Stripe → backend | Webhook `payment_intent.succeeded` en `/stripe/webhook`: marca la bolsa como pagada y crea el pedido si no existe |
-| 7 | Backend | Correo de confirmación con la factura PDF |
+| 1 | Web (`/checkout`) | Llama a `POST /checkout/create-payment-intent/{bagId}` con el token del cliente |
+| 2 | Odoo | Crea el **pedido** `KOR-000123` en estado *presupuesto* con las líneas de la bolsa y el descuento |
+| 3 | Odoo | Crea una **transacción de pago** (`payment.transaction`) con el proveedor Stripe y pide a Stripe un *PaymentIntent* por el total del pedido. La referencia del pago en Stripe es `KOR-000123` |
+| 4 | Web | Muestra el **Payment Element** de Stripe con la clave publicable que le da Odoo y el cliente paga |
+| 5 | Stripe → Odoo | El **webhook** de Odoo (`/payment/stripe/webhook`) recibe `payment_intent.succeeded`. Odoo comprueba la firma, la referencia y que el **importe y la moneda** coinciden con la transacción |
+| 6 | Odoo | Confirma el pedido, crea y valida la **factura**, registra el **cobro** y la concilia |
+| 7 | Odoo | Envía el correo de KORA con la factura PDF, cierra la bolsa y suma un uso al código promocional |
+| 8 | Web (`/checkout/success`) | Llama a `POST /orders/from-bag/{bagId}`. Si el webhook aún no ha llegado, Odoo pregunta a Stripe y hace los pasos 5-7 en ese momento |
 
-## 2. Opciones con Odoo
+Llamar a `from-bag` varias veces o que llegue el webhook después devuelve siempre el mismo pedido: no hay pedidos ni facturas duplicadas.
 
-| | Opción | Qué es | A favor | En contra |
-|---|---|---|---|---|
-| **A** | **PaymentIntent propio en `kora_api` (aplicada)** | Odoo hace exactamente lo mismo que Spring: mismas rutas, mismo JSON, mismo Payment Element en la web | La web no cambia; el cliente ve lo mismo; los pagos quedan enlazados al pedido en Odoo | Mantenemos ~150 líneas de código propio |
-| B | Módulo oficial `payment_stripe` de Odoo | El conector de Stripe que trae Odoo para su tienda (`website_sale`) | Mantenido por Odoo; transacciones contables | Pensado para la tienda web de Odoo, no para una web Next.js: habría que rehacer el pago en la web y el flujo cambia |
-| C | Stripe Checkout (página alojada por Stripe) | Odoo crea una *Checkout Session* y el cliente paga en `checkout.stripe.com` | Menos código en la web; Apple/Google Pay automáticos | El cliente sale de la web de KORA: el pago **no** se ve igual que ahora |
-| D | Payment Links | Enlaces de pago creados en el panel de Stripe | Nada que programar | Sin bolsa, sin stock ni pedidos automáticos |
+## 2. Por qué es seguro
 
-**Se aplica la opción A**, porque es la única que deja la web y la experiencia del cliente exactamente igual. B y C quedan como alternativas si algún día se usa la tienda de Odoo o se quiere una página de pago alojada.
-
-## 3. Qué hace ahora Odoo (opción A)
-
-Todo lo de Spring y además:
-
-| Mejora | Por qué |
+| Riesgo | Cómo se evita |
 |---|---|
-| El **código promocional se descuenta del cobro** | En Spring el descuento solo se mostraba; Stripe cobraba el total sin descuento |
-| Reutiliza el PaymentIntent al recargar `/checkout` | Spring creaba uno nuevo en cada recarga y dejaba pagos huérfanos en Stripe |
-| Comprueba que **lo cobrado coincide** con la bolsa | Evita crear un pedido con un pago de otro importe o de otra bolsa |
-| Guarda el pago en el pedido | Odoo > Kora > Pedidos > pestaña Kora: estado del pago, importe cobrado, ID del PaymentIntent y enlace directo al pago en el panel de Stripe |
-| Importe mínimo de 0,50 € | Stripe rechaza cobros menores; se avisa en vez de fallar |
-| Funciona sin webhook | `/orders/from-bag` consulta el pago en Stripe. El webhook es una segunda vía por si el cliente cierra la pestaña antes de volver a la web |
+| Que la web cambie el precio | El importe sale siempre del pedido de Odoo. La web no envía importes |
+| Avisos de pago falsos | Odoo solo acepta webhooks firmados con el secreto de Stripe (`whsec_...`) y de menos de 10 minutos |
+| Pagar menos de lo debido | Odoo compara el importe y la moneda cobrados con la transacción; si no coinciden, la transacción queda en error y el pedido no se confirma |
+| Pagar la bolsa de otro | Solo el dueño de la bolsa puede pagarla y recoger el pedido |
+| Pedidos sin cobrar | Odoo no confirma ningún pedido sin pago, salvo que se active a propósito el modo desarrollo (`KORA_ALLOW_UNPAID_ORDERS=1`) |
+| Robo de tarjetas | Los datos de la tarjeta van directamente del navegador a Stripe. Ni la web ni Odoo los ven |
+| Robo de claves | La clave secreta solo está en Odoo y solo la ven los administradores. La web solo conoce la clave publicable |
 
-Flujo del código promocional:
+## 3. Opciones que se valoraron
 
-```
-Web: aplica VERANO10 ──► POST /api/promotions/apply {code, bagId}
-                         Odoo guarda el código en la bolsa y actualiza el importe del PaymentIntent
-Web: elements.fetchUpdates()  ──► el Payment Element muestra el nuevo importe
-Cliente paga 89,91 € en vez de 99,90 €
-Odoo crea el pedido KOR-000123 con la línea "Descuento VERANO10" y suma un uso al código
-```
+| | Opción | Resultado |
+|---|---|---|
+| **A** | **Módulo oficial `payment_stripe` de Odoo + Payment Element en la web (aplicada)** | Todo queda en Odoo (pedido, transacción, factura, cobro, reembolsos) y la web se ve igual que antes |
+| B | PaymentIntent propio programado en `kora_api` | Era la versión 3.0. Funcionaba, pero el pago no quedaba registrado en la contabilidad de Odoo |
+| C | Stripe Checkout (página de Stripe) | El cliente salía de la web de KORA |
+| D | Payment Links | Sin bolsa, stock ni pedidos automáticos |
 
-## 4. Ponerlo en marcha en local (modo test)
+## 4. Configurarlo en Odoo
 
-1. Crea una cuenta en [stripe.com](https://dashboard.stripe.com/register) (gratis). Deja activado el **modo de prueba**.
-2. Copia las claves de [Developers > API keys](https://dashboard.stripe.com/test/apikeys):
+Todo se hace en Odoo: **Kora > Configuración > Stripe** (o Facturación > Configuración > Proveedores de pago > Stripe).
 
-   | Clave | Dónde va |
+![Ajustes de Kora](img/odoo-ajustes-kora.png)
+
+1. Crea una cuenta en [stripe.com](https://dashboard.stripe.com/register) (gratis) y deja activado el **modo de prueba**.
+2. Copia las claves de [Developers > API keys](https://dashboard.stripe.com/test/apikeys) en el proveedor Stripe de Odoo, pestaña **Credenciales**:
+
+   | Clave de Stripe | Campo en Odoo |
    |---|---|
-   | `sk_test_...` (secreta) | `.env` de Odoo-Kora: `STRIPE_SECRET_KEY` |
-   | `pk_test_...` (publicable) | `.env.local` del frontend: `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` |
+   | `pk_test_...` | Clave publicable |
+   | `sk_test_...` | Clave secreta |
 
-3. Reinicia Odoo para que lea la clave:
+3. Pon el **Estado** en *Modo de prueba* (con claves `test`) o *Habilitado* (con claves `live`) y marca **Publicado**.
+4. Webhook (para que Odoo se entere de los pagos aunque el cliente cierre la pestaña):
+   - Con Odoo publicado en Internet: botón **Generar su webhook** en el mismo formulario. Odoo lo crea en Stripe y guarda el secreto.
+   - A mano: en Stripe > Developers > Webhooks > *Add endpoint*, URL `https://api.tudominio.com/payment/stripe/webhook` y los eventos `payment_intent.succeeded`, `payment_intent.amount_capturable_updated`, `payment_intent.payment_failed`, `charge.refunded` y `charge.refund.updated`. Copia el *Signing secret* (`whsec_...`) en el campo **Secreto de firma del webhook** de Odoo.
 
-   ```bash
-   docker compose up -d
-   ```
+También se pueden dar las claves en el `.env` (`STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`): al arrancar, Odoo las copia al proveedor Stripe y lo activa en el modo que corresponde a la clave.
 
-4. (Opcional) Webhooks en local con Stripe CLI, sin instalar nada:
+La web ya no necesita ninguna clave de Stripe: la clave publicable se la da Odoo en cada pago.
+
+## 5. Probarlo en local
+
+1. Claves de prueba en Odoo (punto 4).
+2. Webhooks en local con Stripe CLI, sin instalar nada:
 
    ```bash
    ./scripts/stripe-webhook.sh
    ```
 
-   Pide a Stripe el secreto de firma, lo guarda en `STRIPE_WEBHOOK_SECRET`, reinicia Odoo y deja el servicio `stripe-cli` reenviando los eventos a Odoo. Para ver los eventos:
+   Pide a Stripe el secreto de firma, lo guarda en `STRIPE_WEBHOOK_SECRET`, reinicia Odoo y deja el servicio `stripe-cli` reenviando los eventos a `/payment/stripe/webhook`. Para ver los eventos:
 
    ```bash
    docker compose logs -f stripe-cli
    ```
 
-5. Paga en la web con las tarjetas de prueba:
+3. Paga en la web con las tarjetas de prueba (cualquier fecha futura, CVC y código postal):
 
    | Tarjeta | Resultado |
    |---|---|
@@ -84,39 +86,41 @@ Odoo crea el pedido KOR-000123 con la línea "Descuento VERANO10" y suma un uso 
    | `4000 0025 0000 3155` | Pide autenticación 3D Secure |
    | `4000 0000 0000 9995` | Rechazada (fondos insuficientes) |
 
-   Cualquier fecha futura, cualquier CVC y cualquier código postal.
-
-6. Comprueba:
-   - Odoo > Kora > Pedidos: el pedido `KOR-0000XX` con **Pago = Pagado** y el enlace al pago.
-   - Stripe > Payments: el mismo importe.
+4. Comprueba en Odoo:
+   - **Kora > Cobros > Pagos de Stripe**: la transacción `KOR-0000XX` en estado *Confirmado*.
+   - **Kora > Cobros > Facturas**: la factura `INV/2026/000XX` *Pagada*.
+   - **Kora > Pedidos**: el pedido con **Pago = Pagado** y el enlace al pago en Stripe.
    - Mailpit (`http://localhost:8025`): correo de confirmación con `KOR-0000XX_factura.pdf`.
 
-Sin `STRIPE_SECRET_KEY` la tienda sigue funcionando en modo desarrollo: los pedidos se crean sin cobro.
-
-## 5. Producción (modo live)
+## 6. Producción
 
 1. Activa la cuenta de Stripe (datos fiscales y cuenta bancaria).
-2. En el `.env` del servidor: `STRIPE_SECRET_KEY=sk_live_...`.
-3. En Vercel (o donde esté la web): `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_...`.
-4. Stripe > Developers > Webhooks > **Add endpoint**:
-   - URL: `https://api.tudominio.com/stripe/webhook`
-   - Evento: `payment_intent.succeeded`
-5. Copia el **Signing secret** (`whsec_...`) a `STRIPE_WEBHOOK_SECRET` y reinicia:
+2. En Odoo, proveedor Stripe: claves `pk_live_...` y `sk_live_...`, estado **Habilitado**.
+3. Crea el webhook (punto 4) con la dirección pública de Odoo.
+4. Haz una compra real pequeña y reembólsala.
 
-   ```bash
-   docker compose up -d
-   ```
+## 7. Reembolsos
 
-6. Haz una compra real pequeña y reembólsala desde Stripe.
+Desde Odoo: abre la transacción en **Kora > Cobros > Pagos de Stripe** y pulsa **Reembolsar** (también se puede hacer desde la factura con una nota de crédito). Odoo lo pide a Stripe y lo registra en la contabilidad. Si se hace desde el panel de Stripe, el webhook `charge.refunded` lo refleja en Odoo.
 
-Los reembolsos se hacen desde el panel de Stripe, igual que con Spring.
+## 8. Qué guarda Odoo de cada pago
 
-## 6. Resolución de problemas
+| Dónde | Qué |
+|---|---|
+| Pedido (pestaña Kora) | Estado del pago, importe cobrado, ID del PaymentIntent y enlace al panel de Stripe |
+| Transacción de pago | Referencia `KOR-...`, importe, método (VISA, Mastercard...), estado e historial |
+| Factura | Factura de cliente validada y conciliada con el cobro |
+| Pago contable | Asiento en el diario del proveedor Stripe |
+| **Kora > Cobros > Pagos sin completar** | Pedidos en presupuesto cuyo pago no se terminó. Se cancelan solos cuando caduca la bolsa (30 minutos) |
+
+## 9. Resolución de problemas
 
 | Síntoma | Causa | Solución |
 |---|---|---|
-| `/checkout` se queda en "Cargando pago..." | Falta `STRIPE_SECRET_KEY` en Odoo (respuesta 503) o la clave publicable en la web | Revisa las dos claves y reinicia ambos |
-| "El pago no se ha completado" (402) al volver de Stripe | 3D Secure pendiente o tarjeta rechazada | El cliente repite el pago |
-| "El importe pagado no coincide con la bolsa" (402) | Se cambió la bolsa en otra pestaña mientras se pagaba | Revisa el pago en Stripe y reembólsalo si procede |
-| El webhook devuelve 400 | `STRIPE_WEBHOOK_SECRET` no corresponde al endpoint | Copia de nuevo el *Signing secret* y reinicia Odoo |
+| La página de pago dice "Stripe no está activado en Odoo" (503) | El proveedor Stripe está desactivado o sin claves | Kora > Configuración > Stripe: claves y estado |
+| La página de pago lleva al login | La bolsa es de invitado: para pagar hay que iniciar sesión | Inicia sesión; la bolsa se conserva |
+| "El pago no se ha completado" (402) al volver de Stripe | 3D Secure pendiente, tarjeta rechazada o pago aún en proceso | El cliente repite el pago; si estaba en proceso, el webhook confirmará el pedido |
+| La transacción queda en *Error* con "importe no coincide" | Lo cobrado no es lo que dice Odoo | Revisa el pago en Stripe y reembólsalo |
+| El webhook responde 403 | El secreto de firma no corresponde al endpoint | Copia de nuevo el *Signing secret* en Odoo |
 | "El importe mínimo de pago es 0,50 €" | Un código deja el total por debajo de 0,50 € | Ajusta la promoción |
+| El pedido se confirma pero no hay factura | Falta un diario de ventas o la contabilidad no está configurada | Facturación > Configuración: revisa el plan contable y los diarios |

@@ -16,7 +16,7 @@ Cómo está construida la API Kora dentro de Odoo y cómo ampliarla. El análisi
 | `User` | `res.users` (portal) + `res.partner` | `kora_username`, `kora_role`, `kora_photo_url`; dirección en `partner.street` |
 | `Product` | `product.template` | `list_price`, `description_sale`, categoría `categ_id`, `kora_brand`, `kora_gender`, `kora_published` |
 | `Size` / `ProductSize` | Atributo **Talla** + variantes `product.product` | El stock de cada talla en `kora_stock` |
-| Imágenes de producto | `kora.product.image` | URL externa (Cloudinary) o adjunto subido a Odoo |
+| Imágenes de producto | `kora.product.image` | Imagen guardada en Odoo (campo `image`), servida en `/web/image/kora.product.image/<id>/image` |
 | `Bag` / `BagItem` | `kora.bag` / `kora.bag.line` | Reserva de stock y caducidad automática |
 | `Order` / `OrderItem` | `sale.order` / `sale.order.line` | Pedido de venta confirmado; `kora_status`, `kora_delivery_days`, `kora_shipping_address` |
 | `Wishlist` | `kora.wishlist` | |
@@ -114,8 +114,9 @@ Las reglas de negocio lanzan `UserError` / `ValidationError` y se convierten en 
 | Archivo / variable | Cambio |
 |---|---|
 | `NEXT_PUBLIC_API_URL` y `API_URL` | URL de Odoo (`http://localhost:8069` en desarrollo) |
-| `src/app/api/auth/[...nextauth]/route.ts` | Añadir la cabecera `X-Kora-OAuth-Secret` en la llamada a `/auth/oauth-login` si se define `KORA_OAUTH_SECRET` |
-| `next.config.ts` → `images.remotePatterns` | Añadir el host de Odoo (`localhost:8069` y el dominio de producción) para las imágenes subidas a Odoo |
-| Panel de Stripe | Webhook a `https://<odoo>/stripe/webhook` |
+| `src/app/api/auth/[...nextauth]/route.ts` | Enviar `{provider, accessToken}` a `/auth/oauth-login` (y la cabecera `X-Kora-OAuth-Secret` si se define `KORA_OAUTH_SECRET`) |
+| `src/app/checkout/page.tsx` | Usar la `publishableKey` que devuelve Odoo y pedir el pago con la sesión del cliente |
+| `next.config.ts` → `images.remotePatterns` | Añadir el host de Odoo (`localhost:8069` y el dominio de producción) para las fotos, que sirve Odoo |
+| Panel de Stripe | Webhook a `https://<odoo>/payment/stripe/webhook` (Odoo lo puede crear con el botón *Generar su webhook*) |
 
 Los usuarios tendrán que volver a iniciar sesión: los JWT de Spring no son válidos en Odoo.

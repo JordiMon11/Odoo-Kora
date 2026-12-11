@@ -88,6 +88,11 @@ class KoraBag(models.Model):
             for line in bag.line_ids:
                 line.product_id.kora_release(line.quantity)
             bag.state = "EXPIRED"
+            # El presupuesto de la página de pago ya no sirve
+            order = bag.kora_draft_order()
+            if order:
+                order.transaction_ids.filtered(lambda t: t.state == "draft")._set_canceled()
+                order._action_cancel()
 
     def kora_add_item(self, variant, quantity):
         self.ensure_one()
@@ -102,24 +107,23 @@ class KoraBag(models.Model):
             self.env["kora.bag.line"].sudo().create({"bag_id": self.id, "product_id": variant.id, "quantity": quantity})
         self.kora_refresh()
 
-    def kora_amount_cents(self):
+    def kora_draft_order(self):
+        """Pedido en presupuesto de la bolsa (creado al abrir la página de pago), si existe."""
         self.ensure_one()
-        return round(self.amount_due * 100)
+        return self.env["sale.order"].sudo().search(
+            [("kora_bag_id", "=", self.id), ("state", "in", ("draft", "sent"))], limit=1)
 
-    def kora_discount_for_payment(self, amount_cents):
-        """Descuento que corresponde a un pago recibido, o None si el importe no cuadra con la bolsa."""
+    def _kora_payment_in_progress(self):
+        """La bolsa tiene un pago iniciado en Stripe (no se debe caducar ni liberar el stock)."""
         self.ensure_one()
-        if amount_cents == self.kora_amount_cents():
-            return self.discount_amount
-        forced = self._kora_discount_for(self.amount_total, force=True)
-        if forced and amount_cents == round((self.amount_total - forced) * 100):
-            return forced
-        return None
+        order = self.kora_draft_order()
+        return bool(order and order.transaction_ids.filtered(lambda t: t.state in ("pending", "authorized", "done")))
 
     @api.model
     def _cron_expire_bags(self):
         now = fields.Datetime.now()
-        self.sudo().search([("state", "=", "ACTIVE"), ("expires_at", "<", now)]).kora_expire()
+        expired = self.sudo().search([("state", "=", "ACTIVE"), ("expires_at", "<", now)])
+        expired.filtered(lambda bag: not bag._kora_payment_in_progress()).kora_expire()
         self.sudo().search([
             ("state", "=", "EXPIRED"),
             ("write_date", "<", now - timedelta(hours=DELETE_EXPIRED_AFTER_HOURS)),

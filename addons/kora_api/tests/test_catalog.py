@@ -1,10 +1,29 @@
+from unittest.mock import patch
+
 from odoo.tests import tagged
 
+from ..tools import images as image_tools
 from .common import KoraApiCase
+from .test_auth import PNG
+
+ODOO_IMAGE = "/web/image/kora.product.image/"
 
 
 @tagged("post_install", "-at_install", "kora_api")
 class TestCatalog(KoraApiCase):
+
+    def setUp(self):
+        super().setUp()
+        # Las URL externas se descargan a Odoo: se simula la descarga
+        self.downloads = []
+
+        def fake_download(url):
+            self.downloads.append(url)
+            return PNG, url.rsplit("/", 1)[-1]
+
+        patcher = patch.object(image_tools, "download", side_effect=fake_download)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_list_and_detail(self):
         products = self.call("GET", "/products").json()
@@ -41,13 +60,47 @@ class TestCatalog(KoraApiCase):
         self.assertEqual(self.call("DELETE", f"/products/{created['id']}", user=self.admin).status_code, 200)
         self.assertEqual(self.call("GET", f"/products/{created['id']}").status_code, 404)
 
-    def test_images(self):
+    def test_images_are_stored_in_odoo(self):
         path = f"/products/{self.product.id}"
-        self.call("PUT", path, {"images": ["https://img/1.jpg", "https://img/2.jpg"]}, user=self.admin)
-        reordered = self.call("PUT", f"{path}/images/order", {"images": ["https://img/2.jpg", "https://img/1.jpg"]}, user=self.admin).json()
-        self.assertEqual(reordered["images"], ["https://img/2.jpg", "https://img/1.jpg"])
-        remaining = self.call("DELETE", f"{path}/images", {"url": "https://img/2.jpg"}, user=self.admin).json()
-        self.assertEqual(remaining["images"], ["https://img/1.jpg"])
+        product = self.call("PUT", path, {"images": ["https://img/1.jpg", "https://img/2.jpg"]}, user=self.admin).json()
+        self.assertEqual(self.downloads, ["https://img/1.jpg", "https://img/2.jpg"])
+        first, second = product["images"]
+        self.assertIn(ODOO_IMAGE, first, "La web recibe la foto servida por Odoo, no la externa")
+        self.assertTrue(self.product.image_1920, "La primera foto es la imagen del producto en Odoo")
+
+        # La foto se ve sin iniciar sesión
+        response = self.url_open(first[first.index("/web/image"):])
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.headers["Content-Type"].startswith("image/"))
+
+        reordered = self.call("PUT", f"{path}/images/order", {"images": [second, first]}, user=self.admin).json()
+        self.assertEqual(len(reordered["images"]), 2)
+        self.assertIn(second.split("?")[0], reordered["images"][0])
+        remaining = self.call("DELETE", f"{path}/images", {"url": second}, user=self.admin).json()
+        self.assertEqual(len(remaining["images"]), 1)
+        self.assertIn(first.split("?")[0], remaining["images"][0])
+        self.assertEqual(len(self.downloads), 2, "Reordenar o borrar no vuelve a descargar")
+
+    def test_upload_images(self):
+        token = self.token(self.admin)
+        response = self.url_open(f"/products/{self.product.id}/images",
+                                 files={"files": ("foto.png", PNG, "image/png")},
+                                 headers={"Authorization": f"Bearer {token}"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn(ODOO_IMAGE, response.json()["images"][0])
+        bad = self.url_open(f"/products/{self.product.id}/images",
+                            files={"files": ("x.txt", b"hola", "text/plain")},
+                            headers={"Authorization": f"Bearer {token}"})
+        self.assertEqual(bad.status_code, 400)
+
+    def test_external_images_are_copied(self):
+        image = self.env["kora.product.image"].create({
+            "product_tmpl_id": self.product.id, "external_url": "https://res.cloudinary.com/x/a.jpg"})
+        self.assertEqual(self.product.kora_image_urls(), [], "Una foto externa no se publica hasta copiarla")
+        self.assertTrue(self.product.kora_has_external_images)
+        self.product.action_kora_download_external_images()
+        self.assertFalse(image.external_url)
+        self.assertIn(ODOO_IMAGE, self.product.kora_image_urls()[0])
 
     def test_bulk_images(self):
         entries = [{"productId": self.product.id, "urls": ["https://img/b1.jpg"]}, {"productId": 999999, "urls": ["x"]}]
@@ -56,6 +109,7 @@ class TestCatalog(KoraApiCase):
         result = self.call("POST", "/api/admin/bulk-images", entries, user=self.admin).json()
         self.assertEqual(result["inserted"], 1)
         self.assertFalse(result["ok"])
+        self.assertIn(ODOO_IMAGE, self.product.kora_image_urls()[0])
 
     def test_reviews(self):
         path = f"/products/{self.product.id}/reviews"
