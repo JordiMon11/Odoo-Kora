@@ -51,4 +51,8 @@
     </data>
 
     <function model="res.company" name="_kora_setup_currency"/>
+
+    <!-- Tallas: muestra la pestaña "Atributos y variantes" del producto para poder añadir tallas desde Odoo -->
+    <function model="res.groups" name="write"
+              eval="[[ref('base.group_user')], {'implied_ids': [Command.link(ref('product.group_product_variant'))]}]"/>
 </odoo>
