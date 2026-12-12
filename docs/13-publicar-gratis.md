@@ -16,7 +16,9 @@ Cómo dejar la tienda en internet, siempre encendida y **sin pagar nada**, para 
 
 Para un proyecto final, Stripe se queda en **modo de prueba**. Se puede comprar con tarjetas de prueba y todo funciona igual (pedido, factura, cobro en Odoo), pero no se cobra a nadie. Los cobros reales exigen datos fiscales de una empresa.
 
-**Plan B**, si Oracle no te deja crear la máquina: usar tu ordenador como servidor (al final de esta guía). Funciona, pero solo mientras el ordenador esté encendido.
+**Plan A bis**, si Oracle no te deja registrarte: **Azure for Students**, sin tarjeta (más abajo).
+
+**Plan B**, si tampoco puedes usar Azure: usar tu ordenador como servidor (al final de esta guía). Funciona, pero solo mientras el ordenador esté encendido.
 
 ---
 
@@ -251,6 +253,70 @@ cd ~/kora/Odoo-Kora && git pull && sudo docker compose up -d --build
 ```
 
 - **Aviso de Oracle:** puede recuperar máquinas gratuitas que pasen 7 días casi sin uso (CPU, red y memoria por debajo del 20 %). Avisa antes por correo. Si ves ese aviso, entra en la tienda, navega un poco o reinicia la máquina desde el panel. Tus datos están en el disco y en las copias.
+
+---
+
+## Plan A bis: Azure for Students + DuckDNS
+
+Si Oracle no te deja registrarte. **Azure for Students** no pide tarjeta: da crédito gratis al año (unos 100 $) mientras seas estudiante. Cuando el crédito se acaba, la máquina se para; **no te cobran nada**.
+
+**Cuánto dura el crédito:** una máquina de 2 núcleos y 4 GB encendida todo el día gasta unos 30–40 $ al mes, así que unos 100 $ dan para 2–3 meses. Si la **detienes** desde el panel cuando no la uses, casi no gasta (solo el disco y la IP, 2–5 $ al mes) y el crédito dura todo el curso. Mira lo gastado en **Suscripciones > Azure for Students > Análisis de costos**.
+
+### Z1. Crear la máquina
+
+En [portal.azure.com](https://portal.azure.com):
+
+1. Arriba, en el buscador, escribe **Máquinas virtuales** y ábrelo > **Crear** > **Máquina virtual de Azure**.
+2. Pestaña **Datos básicos**:
+
+| Campo | Qué poner |
+|---|---|
+| Suscripción | *Azure for Students* |
+| Grupo de recursos | **Crear nuevo** > `kora` |
+| Nombre de la máquina virtual | `kora` |
+| Región | *(Europe) Spain Central*, *West Europe* o *North Europe*. Si al crear da un error de "directiva" o "no permitida", prueba otra |
+| Opciones de disponibilidad | *No se requiere redundancia de la infraestructura* |
+| Tipo de seguridad | *Estándar* |
+| Imagen | *Ubuntu Server 24.04 LTS - x64 Gen2* |
+| Instancia de Azure Spot | Sin marcar |
+| Tamaño | **Ver todos los tamaños** > **Standard_B2s** (2 vCPU, 4 GiB). Si no aparece o no está disponible: **Standard_B2als_v2** (2 vCPU, 4 GiB) |
+| Tipo de autenticación | *Clave pública SSH* |
+| Nombre de usuario | `azureuser` |
+| Origen de clave pública SSH | *Generar un nuevo par de claves*, con nombre `kora_key` |
+| Puertos de entrada públicos | *Permitir los puertos seleccionados*: **HTTP (80)**, **HTTPS (443)** y **SSH (22)** |
+
+3. Pestaña **Discos**: **Tipo de disco del sistema operativo** = *SSD estándar*, que es más barato que *Premium*. El tamaño por defecto (30 GB) basta.
+4. Pestaña **Redes**: déjalo como viene (red virtual nueva e IP pública nueva). Marca **Eliminar la IP pública y la NIC cuando se elimine la máquina virtual**.
+5. **Revisar y crear** > **Crear**. Sale una ventana: **Descargar clave privada y crear recurso**. Se descarga `kora_key.pem`. **Guárdalo bien: solo se puede descargar esta vez.**
+6. Cuando ponga *Se completó la implementación*, pulsa **Ir al recurso** y apunta la **Dirección IP pública**. Esa IP no cambia aunque detengas la máquina.
+
+Los puertos 80, 443 y 22 ya quedan abiertos en Azure (paso 2). No hay que tocar ningún cortafuegos más.
+
+### Z2. Dominio y entrada
+
+1. **DuckDNS:** igual que el paso [A4](#a4-el-dominio-gratis-duckdns), con la IP de Azure.
+2. **Entrar en la máquina** desde tu ordenador (en Windows, en PowerShell), en la carpeta donde está la llave:
+
+```bash
+ssh -i kora_key.pem azureuser@IP_DE_AZURE
+```
+
+La primera vez pregunta si confías en la máquina: escribe `yes`. Si se queja de los permisos de la llave, mira el paso [A5](#a5-entrar-en-la-máquina).
+
+### Z3. El resto, igual que en Oracle
+
+Sigue desde [A6](#a6-preparar-la-máquina) con dos diferencias:
+
+- En A6, haz solo los tres primeros comandos (actualizar, Docker y Nginx). **Sáltate los de `iptables`**: en Azure no hacen falta.
+- Donde ponga `ubuntu@IP_DE_ORACLE`, usa `azureuser@IP_DE_AZURE` y la llave `kora_key.pem`. Y donde ponga `ubuntu@kora`, saldrá `azureuser@kora`.
+
+Pasos que siguen: A7 (`.env`), A8 (arrancar), A9 (HTTPS), A10 (Stripe, Google, Facebook), A11 (tus datos) y A12 (mantenimiento).
+
+### Z4. Encender y apagar para ahorrar crédito
+
+- **Apagar:** en el portal, máquina `kora` > **Detener**. Tiene que quedar *Detenida (desasignada)*. Apagar desde dentro con `sudo poweroff` **no** ahorra.
+- **Encender:** **Iniciar**. En 1–2 minutos la tienda vuelve a estar en internet, con la misma dirección; Odoo y la web arrancan solos.
+- **Apagado automático cada noche** (opcional): máquina > **Operaciones** > **Apagado automático**.
 
 ---
 

@@ -168,7 +168,7 @@ Guía paso a paso: [13 - Publicar KORA gratis](../13-publicar-gratis.md).
 
 | Pieza | Servicio gratuito |
 |---|---|
-| Servidor siempre encendido | Oracle Cloud "Always Free" (máquina ARM, 2 núcleos y 12 GB) |
+| Servidor siempre encendido | Oracle Cloud "Always Free" (máquina ARM, 2 núcleos y 12 GB) o Azure for Students (crédito gratis sin tarjeta, máquina de 4 GB) |
 | Dominio | DuckDNS (`tunombre.duckdns.org` y `api.tunombre.duckdns.org`) |
 | HTTPS | Let's Encrypt con Nginx |
 | Pagos | Stripe en modo de prueba |
