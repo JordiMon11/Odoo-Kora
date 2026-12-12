@@ -6,6 +6,10 @@ Todos los cambios relevantes del proyecto se documentan aquí.
 
 ### Añadido
 
+- Preparado para publicar en internet: `.env.production.example`, `deploy/nginx-kora.conf` (tienda en `tudominio.com` y Odoo en `api.tudominio.com` con HTTPS) y guía [06 - Publicar KORA en internet](docs/06-produccion.md) paso a paso.
+- Odoo, la web y Mailpit solo escuchan en `127.0.0.1` (`KORA_BIND_IP`): desde fuera se entra por Nginx. Los puertos de Docker se saltan el cortafuegos, por eso no se publican hacia fuera.
+- `KORA_SITE_DOMAIN` y enlaces de redes sociales configurables desde `.env`.
+
 - La web está en su propio repositorio, [Frontend_Kora](https://github.com/JordiMon11/Frontend_Kora), ya adaptada a Odoo. El `docker-compose.yml` tiene el servicio `web` (perfil `web`): con los dos repositorios uno al lado del otro, `docker compose up -d --build` arranca Odoo y la web.
 - Variables nuevas en `.env`: `COMPOSE_PROFILES`, `KORA_WEB_DIR`, `WEB_PORT`, `GOOGLE_CLIENT_SECRET` y `NEXTAUTH_SECRET`.
 - Campo **Destacado** en la pestaña Kora del producto: elige qué productos salen en la portada y en las colecciones de la web.

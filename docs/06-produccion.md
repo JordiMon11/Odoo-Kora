@@ -1,152 +1,158 @@
-# 06 - Despliegue en producción
+# 06 - Publicar KORA en internet
 
-La configuración por defecto está pensada para desarrollo y pruebas. Antes de exponer Odoo a Internet aplica estos cambios.
+Cómo dejar la tienda en un servidor para que entre cualquiera, con dominio propio y HTTPS.
 
-## Requisitos del servidor
+Cómo queda:
+
+| Dirección | Qué es | Detrás |
+|---|---|---|
+| `https://tudominio.com` | La tienda | La web (Next.js), puerto 3000 del servidor |
+| `https://api.tudominio.com` | Odoo: API, fotos, webhook de Stripe y panel de Odoo (`/web`) | Odoo, puerto 8069 del servidor |
+
+Desde internet solo se entra por Nginx con HTTPS. Odoo, la web y PostgreSQL escuchan únicamente dentro del servidor (`KORA_BIND_IP=127.0.0.1`).
+
+## Requisitos
 
 | Recurso | Mínimo | Recomendado |
 |---|---|---|
 | CPU | 2 vCPU | 4 vCPU |
 | RAM | 4 GB | 8 GB |
 | Disco | 40 GB SSD | 80 GB SSD |
-| Sistema | Ubuntu 24.04 LTS o similar con Docker | |
+| Sistema | Ubuntu 24.04 LTS | |
 
-## 1. Contraseñas y acceso
+También necesitas un **dominio** (por ejemplo `tudominio.com`).
 
-- Contraseñas largas y únicas en `.env`.
-- Usuario de integración propio para la API, con los permisos justos.
-- API Keys con fecha de caducidad y una por cada sistema que se conecte.
-- No publiques el puerto de PostgreSQL (ya está así por defecto).
+## 1. Dominio
 
-## 2. Publicar Odoo solo en local
+En el panel de tu proveedor del dominio, crea tres registros **A** con la IP pública del servidor:
 
-Odoo debe quedar detrás de un proxy inverso con HTTPS. En `docker-compose.yml`, cambia el puerto del servicio `odoo` para que solo escuche en la máquina:
+| Nombre | Tipo | Valor |
+|---|---|---|
+| `@` (el dominio solo) | A | IP del servidor |
+| `www` | A | IP del servidor |
+| `api` | A | IP del servidor |
 
-```yaml
-    ports:
-      - "127.0.0.1:${ODOO_PORT:-8069}:8069"
-```
+Pueden tardar desde unos minutos hasta unas horas en funcionar.
 
-## 3. Proxy inverso con HTTPS (Nginx)
+## 2. Preparar el servidor
 
-Instala Nginx y Certbot en el servidor y crea `/etc/nginx/sites-available/odoo`:
-
-```nginx
-upstream odoo {
-    server 127.0.0.1:8069;
-}
-
-server {
-    listen 80;
-    server_name erp.tudominio.com;
-    return 301 https://$host$request_uri;
-}
-
-server {
-    listen 443 ssl;
-    server_name erp.tudominio.com;
-
-    ssl_certificate     /etc/letsencrypt/live/erp.tudominio.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/erp.tudominio.com/privkey.pem;
-
-    client_max_body_size 100m;
-    proxy_read_timeout 720s;
-
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_set_header X-Real-IP $remote_addr;
-
-    location /websocket {
-        proxy_pass http://odoo;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-    }
-
-    location / {
-        proxy_pass http://odoo;
-    }
-
-    gzip on;
-    gzip_types text/css text/plain application/json application/javascript;
-}
-```
-
-Actívalo y obtén el certificado:
+Entra por SSH y ejecuta:
 
 ```bash
-sudo ln -s /etc/nginx/sites-available/odoo /etc/nginx/sites-enabled/
-sudo certbot --nginx -d erp.tudominio.com
-sudo systemctl reload nginx
+sudo apt update && sudo apt upgrade -y
+```
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+```
+```bash
+sudo apt install -y git nginx certbot python3-certbot-nginx
+```
+```bash
+sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw enable
 ```
 
-En `config/odoo.conf`:
+El cortafuegos deja abiertos solo los puertos 22 (SSH), 80 y 443. Ojo: los puertos que publica Docker se saltan `ufw`. Por eso el `docker-compose.yml` publica todo en `127.0.0.1` y no hay que cambiarlo.
 
-```ini
-proxy_mode = True
+## 3. Bajar los dos repositorios
+
+Uno al lado del otro:
+
+```bash
+mkdir -p ~/kora && cd ~/kora
+```
+```bash
+git clone https://github.com/JordiMon11/Odoo-Kora.git
+```
+```bash
+git clone https://github.com/JordiMon11/Frontend_Kora.git
+```
+```bash
+cd Odoo-Kora
 ```
 
-## 4. Rendimiento con varios procesos
+## 4. El archivo `.env` de producción
 
-Con tráfico real conviene activar *workers*. Regla orientativa: `workers = (núcleos x 2) + 1`.
-
-En `config/odoo.conf`:
-
-```ini
-workers = 5
-max_cron_threads = 1
-limit_memory_soft = 2147483648
-limit_memory_hard = 2684354560
-limit_time_cpu = 600
-limit_time_real = 1200
+```bash
+cp .env.production.example .env
+```
+```bash
+nano .env
 ```
 
-Con `workers` mayor que 0, Odoo atiende el websocket en el puerto 8072. Publica ese puerto en local en `docker-compose.yml`:
+Rellena todo lo que pone `<...>`. El archivo explica cada línea. Lo importante:
 
-```yaml
-    ports:
-      - "127.0.0.1:8069:8069"
-      - "127.0.0.1:8072:8072"
+| Variable | Qué poner |
+|---|---|
+| `POSTGRES_PASSWORD`, `ODOO_MASTER_PASSWORD` | Nuevas, con `openssl rand -hex 32`. **No** las de tu ordenador |
+| `ODOO_ADMIN_PASSWORD` | Una contraseña larga para entrar en el panel de Odoo |
+| `ODOO_PROXY_MODE` | `True` |
+| `KORA_PUBLIC_URL` | `https://api.tudominio.com` |
+| `KORA_FRONTEND_URL` | `https://tudominio.com` |
+| `KORA_SITE_DOMAIN` | `tudominio.com` (sale en las facturas) |
+| `NEXTAUTH_SECRET`, `KORA_OAUTH_SECRET` | Nuevas, con `openssl rand -hex 32` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | Las de Google y Facebook (punto 8) |
+| `SMTP_*` | Gmail con contraseña de aplicación (punto 7) |
+| `KORA_ALLOW_UNPAID_ORDERS` | **Vacío** |
+| `KORA_BIND_IP` | `127.0.0.1` |
+
+Reglas: sin espacios alrededor del `=`, sin el carácter `$` y cada variable una sola vez. `POSTGRES_PASSWORD` no se puede cambiar después del primer arranque.
+
+El `.env` no se sube nunca a GitHub. Guarda una copia en un sitio seguro, como un gestor de contraseñas.
+
+## 5. Arrancar
+
+```bash
+sudo docker compose up -d --build
+```
+```bash
+sudo docker compose ps
 ```
 
-Y en Nginx apunta `/websocket` a él:
+Tienen que salir `odoo` (*healthy*) y `web` en marcha. Comprobación dentro del servidor:
 
-```nginx
-upstream odoochat {
-    server 127.0.0.1:8072;
-}
-
-location /websocket {
-    proxy_pass http://odoochat;
-    proxy_http_version 1.1;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-}
+```bash
+curl -s http://127.0.0.1:8069/web/health && curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000
 ```
 
-## 5. Variables de la tienda
+Tiene que responder `{"status": "pass"}` y `200`.
 
-El módulo `kora_api` ya envía las cabeceras CORS para el origen de `KORA_FRONTEND_URL`. No añadas cabeceras CORS en Nginx o se duplicarán.
+## 6. Nginx y HTTPS
 
-```dotenv
-KORA_PUBLIC_URL=https://api.tudominio.com
-KORA_FRONTEND_URL=https://tudominio.com
-KORA_MAIL_FROM="KORA <koramailhelp@gmail.com>"
-KORA_OAUTH_SECRET=<cadena larga aleatoria>
-ODOO_PROXY_MODE=True
+El archivo [`deploy/nginx-kora.conf`](../deploy/nginx-kora.conf) ya tiene la tienda y Odoo. Cambia `tudominio.com` por tu dominio y actívalo:
+
+```bash
+sudo cp deploy/nginx-kora.conf /etc/nginx/sites-available/kora
+```
+```bash
+sudo sed -i 's/tudominio.com/TU-DOMINIO/g' /etc/nginx/sites-available/kora
+```
+```bash
+sudo ln -s /etc/nginx/sites-available/kora /etc/nginx/sites-enabled/kora && sudo rm -f /etc/nginx/sites-enabled/default
+```
+```bash
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
-- `ODOO_PROXY_MODE=True`: con Nginx delante, para que Odoo vea la IP real del cliente. Sin esto el límite de intentos contaría a todos los clientes como una sola IP.
+Certificados HTTPS gratuitos. Certbot los renueva solo y añade la redirección de `http` a `https`:
 
-- `KORA_JWT_SECRET`: déjala vacía (se genera una) o pon una cadena aleatoria de 48+ caracteres. Cambiarla invalida todas las sesiones.
-- `KORA_OAUTH_SECRET`: opcional. Si la defines, el frontend debe enviarla en la cabecera `X-Kora-OAuth-Secret` al llamar a `/auth/oauth-login`. Es una capa extra: Odoo ya comprueba siempre el token con Google o Facebook.
-- `KORA_ADMIN_SETUP_SECRET`: déjala vacía salvo cuando necesites promover un administrador con `/api/admin/promote`.
+```bash
+sudo certbot --nginx -d TU-DOMINIO -d www.TU-DOMINIO -d api.TU-DOMINIO
+```
 
-## 6. Correo real
+Abre `https://TU-DOMINIO` (la tienda) y `https://api.TU-DOMINIO/web` (Odoo, usuario `admin`).
 
-Con Gmail (`koramailhelp@gmail.com`, como Spring): activa la verificación en dos pasos en esa cuenta y crea una **contraseña de aplicación** (Cuenta de Google > Seguridad > Contraseñas de aplicaciones).
+Notas:
+
+- El gestor de bases de datos de Odoo (`/web/database`) está bloqueado en Nginx y desactivado en Odoo (`list_db = False`).
+- No añadas cabeceras CORS en Nginx: Odoo ya las envía para `KORA_FRONTEND_URL`.
+
+## 7. Correo real
+
+En la cuenta `koramailhelp@gmail.com`:
+
+1. Activa la verificación en dos pasos.
+2. Crea una **contraseña de aplicación** en [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords).
+3. Ponla en el `.env`:
 
 ```dotenv
 SMTP_HOST=smtp.gmail.com
@@ -156,65 +162,110 @@ SMTP_PASSWORD=<contraseña de aplicación>
 SMTP_SSL=True
 ```
 
-Gmail permite unos 500 envíos al día. Para más volumen, otro proveedor SMTP (Brevo, Mailgun, Amazon SES...):
+Gmail permite unos 500 envíos al día. Para más, usa Brevo, Mailgun o Amazon SES con sus datos SMTP.
 
-```dotenv
-SMTP_HOST=smtp-relay.brevo.com
-SMTP_PORT=587
-SMTP_USER=<usuario>
-SMTP_PASSWORD=<clave>
-SMTP_SSL=True
-```
+Mailpit sigue en marcha, pero solo dentro del servidor y sin recibir nada.
 
-Puedes quitar el servicio `mailpit` de `docker-compose.yml` (y de `depends_on`).
+## 8. Google y Facebook
 
-## 7. Stripe
+En las mismas apps que usas en local, añade las direcciones del dominio. Puedes dejar también las de `localhost`.
 
-Los cobros los gestiona el módulo oficial de Stripe de Odoo. Guía completa: [11 - Stripe](11-stripe.md).
+**Google**: [console.cloud.google.com](https://console.cloud.google.com) > APIs y servicios > Credenciales > tu ID de cliente.
+
+- Orígenes autorizados de JavaScript: `https://tudominio.com`
+- URIs de redireccionamiento autorizados: `https://tudominio.com/api/auth/callback/google`
+- Pantalla de consentimiento: **Publicar app**, para que entre cualquiera y no solo los usuarios de prueba.
+
+**Facebook**: [developers.facebook.com](https://developers.facebook.com) > tu app.
+
+- Inicio de sesión con Facebook > Configuración > URI de redireccionamiento de OAuth válidos: `https://tudominio.com/api/auth/callback/facebook`
+- Configuración de la app > Básica: URL de la política de privacidad `https://tudominio.com/footer/privacy` y dominio de la app `tudominio.com`.
+- Cambia la app a modo **Activo**.
+
+Después de cambiar el `.env`, aplica los cambios con `sudo docker compose up -d`.
+
+## 9. Stripe con cobros reales
+
+Guía completa: [11 - Stripe](11-stripe.md).
 
 1. Activa la cuenta de Stripe (datos fiscales y cuenta bancaria).
-2. En Odoo, **Kora > Configuración > Stripe**: claves `pk_live_...` y `sk_live_...`, estado **Habilitado**, **Publicado** marcado. (También puedes ponerlas en `.env` como `STRIPE_PUBLISHABLE_KEY` y `STRIPE_SECRET_KEY` y hacer `docker compose up -d`.)
-3. En el mismo formulario pulsa **Generar su webhook**: Odoo crea en Stripe el endpoint `https://api.tudominio.com/payment/stripe/webhook` y guarda su secreto. Para hacerlo a mano, mira [11 - Stripe](11-stripe.md), punto 4.
+2. En Odoo (`https://api.tudominio.com/web`), **Kora > Configuración > Stripe**:
+   - claves `pk_live_...` y `sk_live_...`;
+   - estado **Habilitado** y **Publicado** marcado.
+3. En el mismo formulario, pulsa **Generar su webhook**. Odoo crea en Stripe el aviso `https://api.tudominio.com/payment/stripe/webhook` y guarda su secreto.
 4. Haz una compra real pequeña y reembólsala desde Odoo.
 
-Sin Stripe activo nadie puede pagar ni se crean pedidos. No definas `KORA_ALLOW_UNPAID_ORDERS` en producción.
+## 10. Datos y fotos
 
-## 7b. Login con Google y Facebook
+- Para llevar los productos y clientes que tienes en tu ordenador, haz una copia con `./scripts/backup.sh` y restáurala en el servidor ([05 - Operación](05-operacion.md)). Para la base de datos de Spring, usa [12 - Migración de datos](12-migracion-datos.md).
+- Las fotos se guardan en Odoo y entran en las copias de seguridad.
 
-Google ([console.cloud.google.com](https://console.cloud.google.com) > APIs y servicios > Credenciales > Crear ID de cliente OAuth > Aplicación web):
+## 11. Copias de seguridad
 
-- Orígenes autorizados: `https://tudominio.com`
-- URI de redirección: `https://tudominio.com/api/auth/callback/google`
-- El ID va en la web (`GOOGLE_CLIENT_ID`, con su secreto `GOOGLE_CLIENT_SECRET`) y en Odoo (**Ajustes > Kora > Inicio de sesión con redes sociales** o `GOOGLE_CLIENT_ID` en `.env`).
+Programa una copia diaria. Primero mira la ruta completa de la carpeta:
 
-Facebook ([developers.facebook.com](https://developers.facebook.com) > Mis apps > Crear app > Inicio de sesión con Facebook):
+```bash
+cd ~/kora/Odoo-Kora && pwd
+```
 
-- URI de redirección OAuth válida: `https://tudominio.com/api/auth/callback/facebook`
-- Permisos: `email` y `public_profile`. Pasa la app a modo **Activo** para que entre cualquier persona.
-- El ID y la clave secreta van en la web (`FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`) y en Odoo (**Ajustes > Kora** o `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`).
+Abre el programador de tareas del administrador (usa Docker, por eso va con `sudo`):
 
-## 7c. Fotos
+```bash
+sudo crontab -e
+```
 
-Las fotos de productos y de perfil se guardan en Odoo y entran en las copias de seguridad. No hace falta ningún servicio externo.
+y añade esta línea, cambiando `/home/USUARIO/kora/Odoo-Kora` por la ruta que te ha salido:
 
-## 8. Copias de seguridad
+```
+30 3 * * * cd /home/USUARIO/kora/Odoo-Kora && mkdir -p backups && ./scripts/backup.sh >> backups/backup.log 2>&1
+```
 
-- Programa `./scripts/backup.sh` a diario (ver [05-operacion.md](05-operacion.md)).
-- Copia los backups fuera del servidor.
-- Prueba una restauración en otro equipo al menos una vez al mes.
+Copia la carpeta `backups/` fuera del servidor y prueba a restaurar una copia de vez en cuando.
+
+## 12. Actualizar la tienda
+
+Cuando haya cambios en GitHub:
+
+```bash
+cd ~/kora/Frontend_Kora && git pull
+```
+```bash
+cd ~/kora/Odoo-Kora && git pull && sudo docker compose up -d --build
+```
+
+## Rendimiento (opcional, con mucho tráfico)
+
+En `config/odoo.conf` sube `workers`. Regla orientativa: `(núcleos x 2) + 1`.
+
+```ini
+workers = 5
+max_cron_threads = 1
+limit_memory_soft = 2147483648
+limit_memory_hard = 2684354560
+```
+
+Con `workers` mayor que 0, Odoo atiende el websocket en el puerto 8072. Hay que hacer dos cambios más:
+
+- En `docker-compose.yml`, servicio `odoo`, añade al puerto que ya hay:
+
+```yaml
+      - "127.0.0.1:8072:8072"
+```
+
+- En Nginx, apunta `location /websocket` a `http://127.0.0.1:8072`.
 
 ## Lista de comprobación final
 
-- [ ] Contraseñas de `.env` cambiadas
-- [ ] Odoo publicado solo en `127.0.0.1`
-- [ ] HTTPS activo y `proxy_mode = True`
-- [ ] `workers` configurados según el servidor
-- [ ] Copias diarias automáticas y fuera del servidor
-- [ ] `KORA_PUBLIC_URL` y `KORA_FRONTEND_URL` definidos
-- [ ] Google y Facebook configurados en la web y en Odoo
-- [ ] SMTP real configurado
-- [ ] Stripe habilitado en Odoo con claves live y webhook creado
+- [ ] Dominio con registros `@`, `www` y `api` apuntando al servidor
+- [ ] `.env` creado desde `.env.production.example` con contraseñas nuevas
+- [ ] `ODOO_PROXY_MODE=True` y `KORA_BIND_IP=127.0.0.1`
+- [ ] `KORA_PUBLIC_URL=https://api.tudominio.com` y `KORA_FRONTEND_URL=https://tudominio.com`
+- [ ] Nginx con `deploy/nginx-kora.conf` y certificados de Certbot
+- [ ] Cortafuegos con solo 22, 80 y 443
+- [ ] Gmail (o SMTP) real configurado
+- [ ] Google y Facebook con las direcciones `https://` y publicados
+- [ ] Stripe con claves live y webhook generado
 - [ ] `KORA_ALLOW_UNPAID_ORDERS` vacío
-- [ ] `ODOO_PROXY_MODE=True`
-- [ ] Datos de Spring importados ([12 - Migración](12-migracion-datos.md))
-- [ ] Cortafuegos con solo los puertos 22, 80 y 443 abiertos
+- [ ] Productos publicados y destacados en Odoo
+- [ ] Copias diarias programadas y guardadas fuera del servidor
+- [ ] Compra real de prueba hecha y reembolsada

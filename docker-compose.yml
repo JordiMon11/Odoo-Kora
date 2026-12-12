@@ -5,6 +5,9 @@
 #     Odoo-Kora/        <- este repositorio
 #     Frontend_Kora/    <- la web
 # Arranque de todo: docker compose up -d --build  (la web va en el perfil "web", activado en .env)
+#
+# Los puertos solo escuchan en 127.0.0.1 (KORA_BIND_IP): en un servidor se entra por Nginx con HTTPS
+# (deploy/nginx-kora.conf), nunca directamente a Odoo o a la web. Ver docs/06-produccion.md.
 
 name: odoo-kora
 
@@ -76,7 +79,7 @@ services:
     image: axllent/mailpit:latest
     restart: unless-stopped
     ports:
-      - "${MAILPIT_PORT:-8025}:8025"
+      - "${KORA_BIND_IP:-127.0.0.1}:${MAILPIT_PORT:-8025}:8025"
 
   # Crea la base de datos, instala y actualiza los módulos. Se ejecuta y termina.
   odoo-init:
@@ -97,7 +100,7 @@ services:
       odoo-init:
         condition: service_completed_successfully
     ports:
-      - "${ODOO_PORT:-8069}:8069"
+      - "${KORA_BIND_IP:-127.0.0.1}:${ODOO_PORT:-8069}:8069"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8069/web/health || exit 1"]
       interval: 15s
@@ -114,6 +117,10 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${KORA_PUBLIC_URL:-http://localhost:8069}
         NEXT_PUBLIC_HELP_EMAIL: ${KORA_HELP_EMAIL:-}
+        NEXT_PUBLIC_SITE_DOMAIN: ${KORA_SITE_DOMAIN:-}
+        NEXT_PUBLIC_INSTAGRAM_URL: ${KORA_INSTAGRAM_URL:-}
+        NEXT_PUBLIC_TWITTER_URL: ${KORA_TWITTER_URL:-}
+        NEXT_PUBLIC_YOUTUBE_URL: ${KORA_YOUTUBE_URL:-}
     restart: unless-stopped
     environment:
       API_URL: http://odoo:8069
@@ -129,7 +136,7 @@ services:
       odoo:
         condition: service_healthy
     ports:
-      - "${WEB_PORT:-3000}:3000"
+      - "${KORA_BIND_IP:-127.0.0.1}:${WEB_PORT:-3000}:3000"
 
   # Stripe CLI (opcional): reenvía los webhooks de Stripe en modo test a Odoo en local.
   # Arranque: docker compose --profile stripe up -d

@@ -81,6 +81,8 @@ Si solo quieres Odoo, deja vacío `COMPOSE_PROFILES=` en el `.env`. Más detalle
 
 **Qué productos salen en la portada:** en Odoo, en la ficha del producto, pestaña **Kora**, marca **Publicado en la web** y **Destacado**. Los destacados salen primero en la portada y en las colecciones (Hombre, Mujer, Kids, Sneakers); detrás van los más nuevos. Las colecciones se basan en el campo **Género** y en la **categoría** del producto (por ejemplo, la categoría `Sneakers`).
 
+**Publicar en internet:** esto es para tu ordenador. Para el servidor con dominio y HTTPS se usa otro `.env` (`.env.production.example`) y Nginx: sigue [06 - Publicar KORA en internet](../06-produccion.md).
+
 **Actualizar cuando haya cambios:** en las dos carpetas, `git pull`, y luego `docker compose up -d --build` desde `Odoo-Kora`.
 
 ---

@@ -23,7 +23,7 @@ El módulo `kora_api` sustituye al backend Spring Boot anterior con las mismas r
 | 5 | Configurar **Gmail** (contraseña de aplicación) para enviar correos reales | [Paso 5](docs/funcional/GUIA-PUESTA-EN-MARCHA.md#5-gmail-enviar-los-correos) |
 | 6 | Marcar en Odoo qué productos salen en la portada (pestaña Kora: **Publicado en la web** y **Destacado**) | [Puesta en marcha, paso 1](docs/funcional/GUIA-PUESTA-EN-MARCHA.md#1-arrancar-odoo-y-la-web) |
 | 7 | Pasar los **datos de Spring** a Odoo (`./scripts/migrate-spring.sh`) | [12 - Migración de datos](docs/12-migracion-datos.md) |
-| 8 | Publicar en un **servidor** con dominio y HTTPS | [06 - Producción](docs/06-produccion.md) |
+| 8 | Publicar en un **servidor** con dominio y HTTPS (`.env.production.example` y `deploy/nginx-kora.conf`) | [06 - Publicar en internet](docs/06-produccion.md) |
 | 9 | Hacer una compra de prueba (`4242 4242 4242 4242`) y comprobarla en Odoo | [Puesta en marcha, paso 6](docs/funcional/GUIA-PUESTA-EN-MARCHA.md#6-comprobar-que-todo-funciona) |
 
 ---
