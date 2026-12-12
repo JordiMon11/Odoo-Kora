@@ -4,6 +4,7 @@
 
 | Documento | Contenido |
 |---|---|
+| [Resumen del trabajo](funcional/RESUMEN-DEL-TRABAJO.md) ([Word](funcional/RESUMEN-DEL-TRABAJO.docx)) | Todo lo que se ha hecho, por qué y dónde está |
 | [Documentación funcional](funcional/DOCUMENTACION-FUNCIONAL.md) ([Word](funcional/DOCUMENTACION-FUNCIONAL.docx)) | Todo el proyecto explicado desde cero: piezas, compra paso a paso, fotos, login, correos, gestión en Odoo, configuración, seguridad, pruebas, qué falta y glosario |
 | [Guía de puesta en marcha](funcional/GUIA-PUESTA-EN-MARCHA.md) ([Word](funcional/GUIA-PUESTA-EN-MARCHA.docx)) | Cómo conseguir las claves de Stripe, Google, Facebook y Gmail, dónde ponerlas y cómo comprobar que todo funciona |
 
@@ -16,7 +17,8 @@
 | [03 - API REST](03-api-rest.md) | Todas las rutas de la API |
 | [04 - Migración de la API](04-migracion-api.md) | Arquitectura del módulo `kora_api` |
 | [05 - Operación](05-operacion.md) | Copias, actualizaciones, pruebas y problemas comunes |
-| [06 - Producción](06-produccion.md) | Servidor, HTTPS, correo, Stripe, Google y Facebook en producción |
+| [06 - Publicar en internet](06-produccion.md) | Servidor con dominio propio, Nginx, HTTPS, correo, Stripe, Google y Facebook |
+| [13 - Publicar KORA gratis](13-publicar-gratis.md) | Oracle Cloud Always Free + DuckDNS, o tu ordenador con Cloudflare Tunnel |
 | [07 - Informe de migración](07-informe-migracion.md) | Qué se migró desde Spring |
 | [08 - Plan de corrección](08-plan-de-correccion.md) | Problemas encontrados y su estado |
 | [09 - Esquemas](09-esquemas.md) | Diagramas de arquitectura, datos y flujos |

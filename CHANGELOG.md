@@ -6,6 +6,8 @@ Todos los cambios relevantes del proyecto se documentan aquí.
 
 ### Añadido
 
+- Publicar gratis: [13 - Publicar KORA gratis](docs/13-publicar-gratis.md) con Oracle Cloud Always Free, DuckDNS y Let's Encrypt (plan B: tu ordenador con Cloudflare Tunnel).
+- [Resumen del trabajo](docs/funcional/RESUMEN-DEL-TRABAJO.md) (también en Word).
 - Preparado para publicar en internet: `.env.production.example`, `deploy/nginx-kora.conf` (tienda en `tudominio.com` y Odoo en `api.tudominio.com` con HTTPS) y guía [06 - Publicar KORA en internet](docs/06-produccion.md) paso a paso.
 - Odoo, la web y Mailpit solo escuchan en `127.0.0.1` (`KORA_BIND_IP`): desde fuera se entra por Nginx. Los puertos de Docker se saltan el cortafuegos, por eso no se publican hacia fuera.
 - `KORA_SITE_DOMAIN` y enlaces de redes sociales configurables desde `.env`.

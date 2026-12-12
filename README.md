@@ -5,6 +5,10 @@ Backend de la tienda **Kora** sobre **Odoo 19 Community** y **PostgreSQL 17** en
 El módulo `kora_api` sustituye al backend Spring Boot anterior con las mismas rutas y el mismo JSON: la web Next.js ([Frontend_Kora](https://github.com/JordiMon11/Frontend_Kora)) habla con Odoo y se arranca con el mismo `docker compose`. Clientes, productos, tallas, pedidos, pagos, facturas y fotos se guardan en Odoo y se gestionan desde el menú **Kora**.
 
 > **¿Nuevo en el proyecto?** Empieza por la [Documentación funcional](docs/funcional/DOCUMENTACION-FUNCIONAL.md): explica todo desde cero, sin conocimientos técnicos. También en Word: [DOCUMENTACION-FUNCIONAL.docx](docs/funcional/DOCUMENTACION-FUNCIONAL.docx).
+>
+> **¿Qué se ha hecho?** [Resumen del trabajo](docs/funcional/RESUMEN-DEL-TRABAJO.md) ([Word](docs/funcional/RESUMEN-DEL-TRABAJO.docx)).
+>
+> **¿Publicarla gratis?** [13 - Publicar KORA gratis](docs/13-publicar-gratis.md) (Oracle Cloud + DuckDNS).
 
 ---
 
@@ -23,7 +27,7 @@ El módulo `kora_api` sustituye al backend Spring Boot anterior con las mismas r
 | 5 | Configurar **Gmail** (contraseña de aplicación) para enviar correos reales | [Paso 5](docs/funcional/GUIA-PUESTA-EN-MARCHA.md#5-gmail-enviar-los-correos) |
 | 6 | Marcar en Odoo qué productos salen en la portada (pestaña Kora: **Publicado en la web** y **Destacado**) | [Puesta en marcha, paso 1](docs/funcional/GUIA-PUESTA-EN-MARCHA.md#1-arrancar-odoo-y-la-web) |
 | 7 | Pasar los **datos de Spring** a Odoo (`./scripts/migrate-spring.sh`) | [12 - Migración de datos](docs/12-migracion-datos.md) |
-| 8 | Publicar en un **servidor** con dominio y HTTPS (`.env.production.example` y `deploy/nginx-kora.conf`) | [06 - Publicar en internet](docs/06-produccion.md) |
+| 8 | Publicar en internet **gratis** (Oracle Cloud + DuckDNS + HTTPS), con `.env.production.example` y `deploy/nginx-kora.conf` | [13 - Publicar gratis](docs/13-publicar-gratis.md) · [06 - Publicar en internet](docs/06-produccion.md) |
 | 9 | Hacer una compra de prueba (`4242 4242 4242 4242`) y comprobarla en Odoo | [Puesta en marcha, paso 6](docs/funcional/GUIA-PUESTA-EN-MARCHA.md#6-comprobar-que-todo-funciona) |
 
 ---
@@ -163,7 +167,9 @@ Referencia completa: [docs/03-api-rest.md](docs/03-api-rest.md).
 | [03 - API REST](docs/03-api-rest.md) | Autenticación, endpoints y ejemplos |
 | [04 - Migración de la API](docs/04-migracion-api.md) | Arquitectura del módulo, dónde se guarda cada dato y cómo ampliarlo |
 | [05 - Operación](docs/05-operacion.md) | Copias, actualizaciones, logs y problemas comunes |
-| [06 - Producción](docs/06-produccion.md) | Despliegue en servidor con HTTPS, SMTP y Stripe |
+| [06 - Publicar en internet](docs/06-produccion.md) | Servidor con dominio propio, Nginx, HTTPS, correo, Stripe |
+| [13 - Publicar gratis](docs/13-publicar-gratis.md) | Oracle Cloud Always Free + DuckDNS, o tu ordenador con Cloudflare Tunnel |
+| [Resumen del trabajo](docs/funcional/RESUMEN-DEL-TRABAJO.md) | Todo lo hecho hasta ahora |
 | [07 - Informe de migración](docs/07-informe-migracion.md) | Qué se migró desde Spring, qué se corrigió y qué falta |
 | [08 - Plan de corrección](docs/08-plan-de-correccion.md) | Errores pendientes, mejoras, orden de trabajo y cómo se recogieron las API |
 | [09 - Esquemas](docs/09-esquemas.md) | Arquitectura, modelo de datos, flujos de compra y autenticación, estados |

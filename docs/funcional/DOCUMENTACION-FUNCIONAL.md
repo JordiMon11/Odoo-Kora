@@ -398,7 +398,7 @@ La prueba con navegador comprobó, entre otras cosas: que las fotos las sirve Od
 | 4 | Configurar el correo real (Gmail con contraseña de aplicación) | Responsable técnico | [Paso 5](GUIA-PUESTA-EN-MARCHA.md#5-gmail-enviar-los-correos) |
 | 5 | Clonar la web (Frontend_Kora) al lado de Odoo-Kora y arrancar las dos con `docker compose up -d --build` | Responsable técnico | [Guía de puesta en marcha, paso 1](GUIA-PUESTA-EN-MARCHA.md#1-arrancar-odoo-y-la-web) |
 | 6 | Pasar los datos de Spring a Odoo | Responsable técnico | [12 - Migración de datos](../12-migracion-datos.md) |
-| 7 | Contratar un servidor, poner el dominio y HTTPS | Responsable técnico | [06 - Producción](../06-produccion.md) |
+| 7 | Publicar en internet gratis (Oracle Cloud + DuckDNS + HTTPS) | Responsable técnico | [13 - Publicar KORA gratis](../13-publicar-gratis.md) |
 | 8 | Probar una compra real y reembolsarla | Responsable de la tienda | [11 - Stripe](../11-stripe.md) |
 
 ---
@@ -487,7 +487,7 @@ Solo si se pierde el servidor y no hay copias. Por eso hay que programar las cop
 | Todas las opciones de configuración | [02 - Configuración](../02-configuracion.md) |
 | Lista de todas las puertas de la API | [03 - API REST](../03-api-rest.md) |
 | Copias de seguridad y problemas comunes | [05 - Operación](../05-operacion.md) |
-| Poner la tienda en Internet | [06 - Producción](../06-produccion.md) |
+| Poner la tienda en Internet | [13 - Publicar KORA gratis](../13-publicar-gratis.md) · [06 - Publicar en internet](../06-produccion.md) |
 | Diagramas | [09 - Esquemas](../09-esquemas.md) |
 | Detalle técnico de Stripe | [11 - Stripe](../11-stripe.md) |
 | Pasar los datos de Spring | [12 - Migración de datos](../12-migracion-datos.md) |
