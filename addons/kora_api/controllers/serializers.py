@@ -92,6 +92,7 @@ def order_data(order, with_items=True, with_customer=True):
     partner = order.partner_id
     return {
         "id": order.id,
+        "reference": order.name,
         "date": iso(order.date_order),
         "total": order.amount_total,
         "status": order.kora_status or "PENDING",

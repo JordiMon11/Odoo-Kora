@@ -39,7 +39,7 @@ Prioridades:
 | O9 `check-email` | Aceptado | Necesario para la web; limitado por O5 |
 | O10 Impuestos | Sin cambios | Precios con IVA incluido, como Spring; la factura desglosa el 21 % |
 | O11 Inventario | Sin cambios | Se mantiene el stock por talla de Spring |
-| F1-F7 Frontend | Hecho | `frontend/kora-frontend-odoo.patch` (falta aplicarlo en el repositorio de la web) |
+| F1-F7 Frontend | Hecho | Aplicado en [Frontend_Kora](https://github.com/JordiMon11/Frontend_Kora) |
 | P2, P3, P7 Datos, contraseñas, imágenes | Hecho | `scripts/migrate-spring.sh`, [12 - Migración de datos](12-migracion-datos.md) (falta el volcado real) |
 | P4 Prueba completa | Hecho en local | Web + Odoo + correos; Stripe sin claves reales |
 | P1, P5, P6 Servidor, Stripe live, Gmail | Pendiente | Necesitan cuentas y claves: [06 - Producción](06-produccion.md), [11 - Stripe](11-stripe.md) |

@@ -39,6 +39,25 @@ class TestCatalog(KoraApiCase):
         self.assertIn(self.product.id, ids)
         self.assertNotIn(self.product.id, [p["id"] for p in self.call("GET", "/products?gender=MEN").json()])
 
+    def test_featured_category_newest(self):
+        newer = self.product.copy({"name": "Zapatilla Nueva"})
+        self.product.write({"kora_featured": True, "categ_id": self.env["product.template"].kora_category("Sneakers").id})
+
+        featured = [p["id"] for p in self.call("GET", "/products?featured=1").json()]
+        self.assertIn(self.product.id, featured)
+        self.assertNotIn(newer.id, featured)
+
+        by_category = [p["id"] for p in self.call("GET", "/products?category=sneakers").json()]
+        self.assertIn(self.product.id, by_category)
+        self.assertNotIn(newer.id, by_category)
+
+        newest = self.call("GET", "/products?sort=newest&limit=1").json()
+        self.assertEqual([p["id"] for p in newest], [newer.id])
+
+        categories = self.call("GET", "/products/categories").json()
+        self.assertIn("Sneakers", categories)
+        self.assertNotIn("Services", categories)  # categoría interna de Odoo sin productos
+
     def test_admin_only(self):
         self.assertEqual(self.call("POST", "/products", {"name": "X"}).status_code, 401)
         self.assertEqual(self.call("POST", "/products", {"name": "X"}, user=self.customer).status_code, 403)

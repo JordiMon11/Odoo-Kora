@@ -20,6 +20,9 @@ class ProductTemplate(models.Model):
     kora_published = fields.Boolean("Publicado en Kora", default=True, help="Visible en la tienda Kora.")
     kora_brand = fields.Char("Marca")
     kora_gender = fields.Selection(GENDERS, string="Género")
+    kora_featured = fields.Boolean(
+        "Destacado", help="Sale en la portada y en las colecciones de la web (Hombre, Mujer, Kids, Sneakers)."
+    )
     kora_image_ids = fields.One2many("kora.product.image", "product_tmpl_id", string="Imágenes Kora")
     kora_has_external_images = fields.Boolean(compute="_compute_kora_has_external_images")
     kora_review_ids = fields.One2many("kora.review", "product_tmpl_id", string="Reseñas")

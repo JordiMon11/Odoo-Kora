@@ -16,7 +16,7 @@ Sustituye al backend Spring Boot de Kora manteniendo las mismas rutas y formatos
 - Migración de datos desde Spring.
 - Panel de administración y menú Kora en el backend de Odoo.
 """,
-    "version": "19.0.4.0.0",
+    "version": "19.0.4.1.0",
     "category": "Sales",
     "author": "JordiMon11",
     "license": "LGPL-3",

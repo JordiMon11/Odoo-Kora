@@ -96,7 +96,8 @@ Usuario:
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
-| GET | `/products?gender=&brand=` | Público | Lista de productos publicados. Filtros opcionales |
+| GET | `/products?gender=&brand=&category=&featured=&sort=&limit=` | Público | Lista de productos publicados. Filtros opcionales: `gender` (MEN, WOMEN, KIDS, UNISEX), `brand`, `category` (nombre de la categoría de Odoo, sin distinguir mayúsculas), `featured=1` (solo los marcados como **Destacado**), `sort=newest` (más nuevos primero) y `limit` |
+| GET | `/products/categories` | Público | Nombres de las categorías que tienen productos publicados, en orden alfabético |
 | GET | `/products/{id}` | Público | Detalle |
 | POST | `/products` | Admin | Crear |
 | PUT | `/products/{id}` | Admin | Modificar (solo los campos enviados) |
@@ -156,7 +157,7 @@ La cantidad está limitada por el stock disponible. `status`: `ACTIVE`, `PAID`, 
 | POST | `/stripe/webhook` | Stripe (firma) | Igual que el anterior (se mantiene por compatibilidad) |
 | POST | `/orders/from-bag/{bagId}` | Usuario (dueño de la bolsa) | Devuelve el pedido ya pagado `{shippingAddress}` (opcional). Idempotente |
 | GET | `/orders?year=` | Usuario | Pedidos pagados del usuario |
-| GET | `/orders/{id}` | Usuario | Pedido propio |
+| GET | `/orders/{id}` | Usuario | Pedido propio. Incluye `reference` (la referencia de Odoo, `KOR-...`) |
 
 Flujo (detalle en [11 - Stripe](11-stripe.md)):
 

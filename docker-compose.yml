@@ -1,4 +1,10 @@
-# Odoo Kora: Odoo 19 + PostgreSQL 17
+# Odoo Kora: Odoo 19 + PostgreSQL 17 + la web de KORA (Next.js)
+#
+# La web se construye desde su propio repositorio (Frontend_Kora), clonado al lado de este:
+#   carpeta/
+#     Odoo-Kora/        <- este repositorio
+#     Frontend_Kora/    <- la web
+# Arranque de todo: docker compose up -d --build  (la web va en el perfil "web", activado en .env)
 
 name: odoo-kora
 
@@ -98,6 +104,32 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+
+  # La web de KORA (Next.js). Habla con Odoo por la red interna (http://odoo:8069);
+  # el navegador carga las fotos desde KORA_PUBLIC_URL.
+  web:
+    profiles: ["web"]
+    build:
+      context: ${KORA_WEB_DIR:-../Frontend_Kora}
+      args:
+        NEXT_PUBLIC_API_URL: ${KORA_PUBLIC_URL:-http://localhost:8069}
+        NEXT_PUBLIC_HELP_EMAIL: ${KORA_HELP_EMAIL:-}
+    restart: unless-stopped
+    environment:
+      API_URL: http://odoo:8069
+      NEXT_PUBLIC_API_URL: ${KORA_PUBLIC_URL:-http://localhost:8069}
+      AUTH_URL: ${KORA_FRONTEND_URL:-http://localhost:3000}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-}
+      KORA_OAUTH_SECRET: ${KORA_OAUTH_SECRET:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      FACEBOOK_CLIENT_ID: ${FACEBOOK_APP_ID:-}
+      FACEBOOK_CLIENT_SECRET: ${FACEBOOK_APP_SECRET:-}
+    depends_on:
+      odoo:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-3000}:3000"
 
   # Stripe CLI (opcional): reenvía los webhooks de Stripe en modo test a Odoo en local.
   # Arranque: docker compose --profile stripe up -d

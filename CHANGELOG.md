@@ -2,6 +2,20 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí.
 
+## [4.1.0] - 2026-12-12
+
+### Añadido
+
+- La web está en su propio repositorio, [Frontend_Kora](https://github.com/JordiMon11/Frontend_Kora), ya adaptada a Odoo. El `docker-compose.yml` tiene el servicio `web` (perfil `web`): con los dos repositorios uno al lado del otro, `docker compose up -d --build` arranca Odoo y la web.
+- Variables nuevas en `.env`: `COMPOSE_PROFILES`, `KORA_WEB_DIR`, `WEB_PORT`, `GOOGLE_CLIENT_SECRET` y `NEXTAUTH_SECRET`.
+- Campo **Destacado** en la pestaña Kora del producto: elige qué productos salen en la portada y en las colecciones de la web.
+- `GET /products` admite `category`, `featured`, `sort=newest` y `limit`. Nuevo `GET /products/categories`.
+- Los pedidos devuelven `reference` (`KOR-...`).
+
+### Quitado
+
+- `frontend/kora-frontend-odoo.patch`: los cambios ya están en Frontend_Kora.
+
 ## [4.0.0] - 2026-12-11
 
 ### Cambiado

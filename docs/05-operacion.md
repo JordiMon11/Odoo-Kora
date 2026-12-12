@@ -147,7 +147,7 @@ Cambiar de versión mayor (por ejemplo de 19 a 20) **no** es automático: requie
 | La página de pago dice "Stripe no está activado en Odoo" (`503`) | El proveedor Stripe de Odoo no tiene claves o está desactivado | Kora > Configuración > Stripe, o `STRIPE_*` en `.env` y `docker compose up -d` |
 | El pago se hizo pero el pedido no aparece | No llega el webhook y el cliente cerró la página antes de volver | Revisa el webhook ([11 - Stripe](11-stripe.md)). El pedido está en Kora > Cobros > Pagos sin completar; al abrir la transacción Odoo la actualiza |
 | Login con Google o Facebook responde `503` | Falta el ID de Google o de Facebook en Odoo | Ajustes > Kora > Inicio de sesión con redes sociales |
-| Login con Google o Facebook responde `401` | El ID de la web y el de Odoo no son el mismo | Pon el mismo ID de cliente en `.env.local` de la web y en Ajustes > Kora |
+| Login con Google o Facebook responde `401` | El ID de la web y el de Odoo no son el mismo | Pon el ID de cliente en el `.env` (`GOOGLE_CLIENT_ID` / `FACEBOOK_APP_ID`), que usan la web y Odoo, o el mismo en Ajustes > Kora |
 | Un producto tiene fotos externas sin copiar | Se migró o creó con URLs y no se pudo descargar alguna | Abre el producto > pestaña Kora > **Copiar fotos externas a Odoo** |
 | Los pedidos salen en USD | La compañía ya tenía apuntes contables al instalar | Cambia la moneda en Ajustes > Compañías |
 | Los cambios en Python no se ven | Odoo no se ha reiniciado | `docker compose restart odoo` |

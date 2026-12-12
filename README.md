@@ -2,7 +2,7 @@
 
 Backend de la tienda **Kora** sobre **Odoo 19 Community** y **PostgreSQL 17** en Docker.
 
-El módulo `kora_api` sustituye al backend Spring Boot anterior con las mismas rutas y el mismo JSON: el frontend Next.js solo cambia la URL de la API. Clientes, productos, tallas, pedidos, pagos, facturas y fotos se guardan en Odoo y se gestionan desde el menú **Kora**.
+El módulo `kora_api` sustituye al backend Spring Boot anterior con las mismas rutas y el mismo JSON: la web Next.js ([Frontend_Kora](https://github.com/JordiMon11/Frontend_Kora)) habla con Odoo y se arranca con el mismo `docker compose`. Clientes, productos, tallas, pedidos, pagos, facturas y fotos se guardan en Odoo y se gestionan desde el menú **Kora**.
 
 > **¿Nuevo en el proyecto?** Empieza por la [Documentación funcional](docs/funcional/DOCUMENTACION-FUNCIONAL.md): explica todo desde cero, sin conocimientos técnicos. También en Word: [DOCUMENTACION-FUNCIONAL.docx](docs/funcional/DOCUMENTACION-FUNCIONAL.docx).
 
@@ -10,18 +10,18 @@ El módulo `kora_api` sustituye al backend Spring Boot anterior con las mismas r
 
 ## Estado y qué hay que hacer para que funcione
 
-**Hecho (versión 4.0):** API completa de Spring en Odoo, compras y cobros con el módulo oficial de Stripe de Odoo (pedido, factura y cobro contable), fotos guardadas en Odoo, login con email + código, Google y Facebook comprobado por Odoo, correos con factura PDF, promociones, migración de datos desde Spring, panel de gestión en Odoo y 63 pruebas automáticas.
+**Hecho (versión 4.1):** API completa de Spring en Odoo, compras y cobros con el módulo oficial de Stripe de Odoo (pedido, factura y cobro contable), fotos guardadas en Odoo, login con email + código, Google y Facebook comprobado por Odoo, correos con factura PDF, promociones, migración de datos desde Spring, panel de gestión en Odoo, la web adaptada y arrancando con el mismo Docker, y 64 pruebas automáticas.
 
 **Pendiente para que la tienda funcione de verdad** (no es código: son cuentas y claves que tiene que crear el responsable):
 
 | # | Qué hacer | Dónde se explica |
 |---|---|---|
-| 1 | Arrancar Odoo (`cp .env.example .env`, cambiar contraseñas, `docker compose up -d`) | [Inicio rápido](#inicio-rápido) · [01 - Instalación](docs/01-instalacion.md) |
+| 1 | Clonar **Odoo-Kora** y **[Frontend_Kora](https://github.com/JordiMon11/Frontend_Kora)** en la misma carpeta, `cp .env.example .env`, cambiar contraseñas y `NEXTAUTH_SECRET`, y `docker compose up -d --build` (arranca Odoo y la web) | [Puesta en marcha, paso 1](docs/funcional/GUIA-PUESTA-EN-MARCHA.md#1-arrancar-odoo-y-la-web) · [01 - Instalación](docs/01-instalacion.md) |
 | 2 | Crear la cuenta de **Stripe** y poner sus claves en Odoo (Kora > Configuración > Stripe). Sin esto no se puede comprar | [Puesta en marcha, paso 2](docs/funcional/GUIA-PUESTA-EN-MARCHA.md#2-stripe-cobrar-con-tarjeta) |
 | 3 | Crear el ID de cliente de **Google** y ponerlo en la web y en Odoo (Ajustes > Kora) | [Paso 3](docs/funcional/GUIA-PUESTA-EN-MARCHA.md#3-google-entrar-con-google) |
 | 4 | Crear la app de **Facebook** y poner su ID y clave en la web y en Odoo | [Paso 4](docs/funcional/GUIA-PUESTA-EN-MARCHA.md#4-facebook-entrar-con-facebook) |
 | 5 | Configurar **Gmail** (contraseña de aplicación) para enviar correos reales | [Paso 5](docs/funcional/GUIA-PUESTA-EN-MARCHA.md#5-gmail-enviar-los-correos) |
-| 6 | Aplicar los cambios de la **web** Next.js (`frontend/kora-frontend-odoo.patch`) | [frontend/README.md](frontend/README.md) |
+| 6 | Marcar en Odoo qué productos salen en la portada (pestaña Kora: **Publicado en la web** y **Destacado**) | [Puesta en marcha, paso 1](docs/funcional/GUIA-PUESTA-EN-MARCHA.md#1-arrancar-odoo-y-la-web) |
 | 7 | Pasar los **datos de Spring** a Odoo (`./scripts/migrate-spring.sh`) | [12 - Migración de datos](docs/12-migracion-datos.md) |
 | 8 | Publicar en un **servidor** con dominio y HTTPS | [06 - Producción](docs/06-produccion.md) |
 | 9 | Hacer una compra de prueba (`4242 4242 4242 4242`) y comprobarla en Odoo | [Puesta en marcha, paso 6](docs/funcional/GUIA-PUESTA-EN-MARCHA.md#6-comprobar-que-todo-funciona) |
@@ -172,7 +172,7 @@ Referencia completa: [docs/03-api-rest.md](docs/03-api-rest.md).
 | [12 - Migración de datos](docs/12-migracion-datos.md) | Pasar usuarios, productos, pedidos y contraseñas de Spring a Odoo |
 | [Documentación funcional](docs/funcional/DOCUMENTACION-FUNCIONAL.md) | **Todo el proyecto explicado desde cero**, para personas sin conocimientos técnicos |
 | [Guía de puesta en marcha](docs/funcional/GUIA-PUESTA-EN-MARCHA.md) | Pasos para conseguir las claves de Stripe, Google, Facebook y Gmail |
-| [Frontend](frontend/README.md) | Cómo aplicar los cambios a la web Next.js |
+| [Web](frontend/README.md) | Dónde está la web (repositorio Frontend_Kora) y cómo se arranca junto a Odoo |
 
 ## Licencia
 

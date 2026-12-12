@@ -8,6 +8,8 @@ Esquemas: [09 - Esquemas](09-esquemas.md). Lista completa de problemas: [08 - Pl
 
 Las fases 1, 2, 3 y 4 están hechas con las opciones recomendadas (D1 A, D2 A, D3 A, D4 A, D5 A, D7 A, D9 A). Las fases 1-4 ya no requieren trabajo de código.
 
+> **Versión 4.1.** La web ya está adaptada y vive en [Frontend_Kora](https://github.com/JordiMon11/Frontend_Kora); se arranca junto a Odoo con `docker compose up -d --build` ([puesta en marcha](funcional/GUIA-PUESTA-EN-MARCHA.md#1-arrancar-odoo-y-la-web)). La fase 2 de esta guía queda como registro histórico.
+>
 > **Versión 4.0.** Después de esta guía se cambiaron tres cosas, y donde esta guía diga otra cosa manda lo nuevo:
 > - **Pagos**: los gestiona el módulo oficial de Stripe de Odoo. Las claves van en Odoo (Kora > Configuración > Stripe) y el webhook es `/payment/stripe/webhook`. Ver [11 - Stripe](11-stripe.md).
 > - **Fotos**: todas se guardan en Odoo. Ya no se usa Cloudinary (las opciones B y C de D5 quedan descartadas).
@@ -15,7 +17,6 @@ Las fases 1, 2, 3 y 4 están hechas con las opciones recomendadas (D1 A, D2 A, D
 
 Pendiente:
 
-- Fase 2: aplicar `frontend/kora-frontend-odoo.patch` en el repositorio de la web ([instrucciones](../frontend/README.md)).
 - Fase 4: ejecutar `./scripts/migrate-spring.sh` con el volcado de Spring ([12 - Migración de datos](12-migracion-datos.md)).
 - Fase 5: servidor, Gmail y Stripe con claves reales ([06](06-produccion.md), [11](11-stripe.md)).
 

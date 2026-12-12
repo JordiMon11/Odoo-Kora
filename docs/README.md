@@ -23,5 +23,5 @@
 | [10 - Guía de aplicación](10-guia-de-aplicacion.md) | Fases y decisiones del proyecto |
 | [11 - Stripe](11-stripe.md) | Cómo cobra Odoo con Stripe |
 | [12 - Migración de datos](12-migracion-datos.md) | Pasar los datos de Spring a Odoo |
-| [Cambios de la web](../frontend/README.md) | Parche para la web Next.js |
+| [La web](../frontend/README.md) | Repositorio Frontend_Kora y cómo arrancarlo junto a Odoo |
 | [Historial de versiones](../CHANGELOG.md) | Cambios de cada versión |

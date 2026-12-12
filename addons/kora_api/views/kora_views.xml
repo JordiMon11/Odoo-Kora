@@ -12,6 +12,7 @@
                     <group>
                         <group>
                             <field name="kora_published"/>
+                            <field name="kora_featured"/>
                             <field name="kora_brand"/>
                             <field name="kora_gender"/>
                         </group>
@@ -60,6 +61,7 @@
                 <field name="kora_gender"/>
                 <field name="categ_id"/>
                 <field name="list_price"/>
+                <field name="kora_featured" widget="boolean_toggle"/>
                 <field name="kora_published"/>
             </list>
         </field>

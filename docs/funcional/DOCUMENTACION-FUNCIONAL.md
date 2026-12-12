@@ -115,8 +115,8 @@ En palabras:
 | Seguridad | Límite de intentos, código de verificación por email (2FA), contraseñas antiguas de Spring válidas |
 | Migración | Script para pasar usuarios, productos, pedidos y contraseñas de Spring a Odoo conservando los números |
 | Pantallas de Odoo | Menú **Kora** con todo lo de la tienda y **Ajustes > Kora** para configurarla |
-| Web | Cambios mínimos en la web, preparados en un archivo de parche |
-| Pruebas | 63 pruebas automáticas y una prueba completa con navegador |
+| Web | Adaptada a Odoo en su propio repositorio (Frontend_Kora), arranca junto a Odoo con Docker |
+| Pruebas | 64 pruebas automáticas y una prueba completa con navegador |
 | Documentación | Guías técnicas (`docs/01` a `docs/12`) y este documento |
 
 ### 4.2 Cambios de la versión 4.0 (la última)
@@ -374,7 +374,7 @@ Detalle técnico de todas las opciones: [02 - Configuración](../02-configuracio
 
 | Prueba | Resultado |
 |---|---|
-| 63 pruebas automáticas del módulo (login, catálogo, bolsa, promociones, pagos, pedidos, facturas, fotos, Google, Facebook, administración, migración) | 63 de 63 correctas |
+| 64 pruebas automáticas del módulo (login, catálogo, bolsa, promociones, pagos, pedidos, facturas, fotos, Google, Facebook, administración, migración) | 64 de 64 correctas |
 | Compra completa con navegador real, la web real y Odoo real, con un simulador de Stripe | 18 de 18 comprobaciones correctas |
 | Compilación de la web para producción | Correcta |
 | Actualización de una base de datos existente (fotos antiguas movidas a Odoo) | Correcta |
@@ -396,7 +396,7 @@ La prueba con navegador comprobó, entre otras cosas: que las fotos las sirve Od
 | 2 | Dar de alta la tienda en Google Cloud y poner el ID en la web y en Odoo | Responsable técnico | [Paso 3](GUIA-PUESTA-EN-MARCHA.md#3-google-entrar-con-google) |
 | 3 | Dar de alta la app en Meta for Developers y poner el ID y la clave en la web y en Odoo | Responsable técnico | [Paso 4](GUIA-PUESTA-EN-MARCHA.md#4-facebook-entrar-con-facebook) |
 | 4 | Configurar el correo real (Gmail con contraseña de aplicación) | Responsable técnico | [Paso 5](GUIA-PUESTA-EN-MARCHA.md#5-gmail-enviar-los-correos) |
-| 5 | Aplicar los cambios de la web (archivo de parche) | Responsable técnico | [frontend/README.md](../../frontend/README.md) |
+| 5 | Clonar la web (Frontend_Kora) al lado de Odoo-Kora y arrancar las dos con `docker compose up -d --build` | Responsable técnico | [Guía de puesta en marcha, paso 1](GUIA-PUESTA-EN-MARCHA.md#1-arrancar-odoo-y-la-web) |
 | 6 | Pasar los datos de Spring a Odoo | Responsable técnico | [12 - Migración de datos](../12-migracion-datos.md) |
 | 7 | Contratar un servidor, poner el dominio y HTTPS | Responsable técnico | [06 - Producción](../06-produccion.md) |
 | 8 | Probar una compra real y reembolsarla | Responsable de la tienda | [11 - Stripe](../11-stripe.md) |
@@ -482,7 +482,7 @@ Solo si se pierde el servidor y no hay copias. Por eso hay que programar las cop
 | Qué | Dónde |
 |---|---|
 | Código del servidor (módulo de Odoo) | Repositorio `Odoo-Kora`, carpeta `addons/kora_api` |
-| Cambios de la web | `frontend/kora-frontend-odoo.patch` (instrucciones en `frontend/README.md`) |
+| La web | Repositorio [Frontend_Kora](https://github.com/JordiMon11/Frontend_Kora) (resumen en `frontend/README.md`) |
 | Instalar en un ordenador | [01 - Instalación](../01-instalacion.md) |
 | Todas las opciones de configuración | [02 - Configuración](../02-configuracion.md) |
 | Lista de todas las puertas de la API | [03 - API REST](../03-api-rest.md) |

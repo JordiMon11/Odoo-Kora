@@ -15,16 +15,21 @@ Explicación general del proyecto: [Documentación funcional](DOCUMENTACION-FUNC
 
 Dónde va cada clave (resumen):
 
-| Clave | Web (`.env.local`) | Odoo |
+Con Docker, Odoo y la web leen el **mismo archivo `.env`** de la carpeta `Odoo-Kora`. Lo que pongas ahí lo usan los dos. Las claves de Odoo también se pueden escribir dentro de Odoo (si la variable del `.env` está vacía, se respeta lo guardado en Odoo).
+
+| Clave | Variable en `.env` | O dentro de Odoo |
 |---|---|---|
-| Stripe publicable `pk_...` | No hace falta | Kora > Configuración > Stripe |
-| Stripe secreta `sk_...` | **Nunca** | Kora > Configuración > Stripe |
-| Stripe webhook `whsec_...` | **Nunca** | Kora > Configuración > Stripe |
-| Google ID de cliente | `GOOGLE_CLIENT_ID` | Ajustes > Kora > Inicio de sesión con redes sociales |
-| Google secreto de cliente | `GOOGLE_CLIENT_SECRET` | No hace falta |
-| Facebook ID de la app | `FACEBOOK_CLIENT_ID` | Ajustes > Kora > Inicio de sesión con redes sociales |
-| Facebook clave secreta | `FACEBOOK_CLIENT_SECRET` | Ajustes > Kora > Inicio de sesión con redes sociales |
-| Gmail contraseña de aplicación | No hace falta | `.env` de Odoo (`SMTP_PASSWORD`) |
+| Stripe publicable `pk_...` | `STRIPE_PUBLISHABLE_KEY` | Kora > Configuración > Stripe |
+| Stripe secreta `sk_...` | `STRIPE_SECRET_KEY` | Kora > Configuración > Stripe |
+| Stripe webhook `whsec_...` | `STRIPE_WEBHOOK_SECRET` | Kora > Configuración > Stripe |
+| Google ID de cliente | `GOOGLE_CLIENT_ID` (la web lo necesita aquí) | Ajustes > Kora > Inicio de sesión con redes sociales |
+| Google secreto de cliente | `GOOGLE_CLIENT_SECRET` (solo la web) | No hace falta |
+| Facebook ID de la app | `FACEBOOK_APP_ID` (la web lo necesita aquí) | Ajustes > Kora > Inicio de sesión con redes sociales |
+| Facebook clave secreta | `FACEBOOK_APP_SECRET` (la web lo necesita aquí) | Ajustes > Kora > Inicio de sesión con redes sociales |
+| Clave de sesión de la web | `NEXTAUTH_SECRET` | No hace falta |
+| Gmail contraseña de aplicación | `SMTP_PASSWORD` | No hace falta |
+
+Después de cambiar el `.env`, aplica los cambios con `docker compose up -d` (y `docker compose up -d --build` si cambias `KORA_PUBLIC_URL`, porque la web la guarda al construirse).
 
 **Nunca compartas las claves secretas** (por chat, correo o subiéndolas a GitHub). Si se filtra una, se puede anular y crear otra en la misma pantalla donde se creó.
 
@@ -32,12 +37,21 @@ Dónde va cada clave (resumen):
 
 ## 1. Arrancar Odoo y la web
 
-Necesitas [Docker Desktop](https://www.docker.com/products/docker-desktop/), [Git](https://git-scm.com/) y [Node.js](https://nodejs.org/) (versión 20 o más).
+Necesitas [Docker Desktop](https://www.docker.com/products/docker-desktop/) y [Git](https://git-scm.com/). No hace falta instalar Node.js: la web se construye dentro de Docker.
 
-**Odoo:**
+Los dos repositorios tienen que estar **uno al lado del otro**, en la misma carpeta:
+
+```
+mi-carpeta/
+  Odoo-Kora/       <- Odoo (este repositorio)
+  Frontend_Kora/   <- la web
+```
 
 ```bash
 git clone https://github.com/JordiMon11/Odoo-Kora.git
+```
+```bash
+git clone https://github.com/JordiMon11/Frontend_Kora.git
 ```
 ```bash
 cd Odoo-Kora
@@ -46,21 +60,28 @@ cd Odoo-Kora
 cp .env.example .env
 ```
 
-Abre `.env` con un editor de texto y cambia las tres contraseñas (`POSTGRES_PASSWORD`, `ODOO_MASTER_PASSWORD`, `ODOO_ADMIN_PASSWORD`). No uses el carácter `$`. Luego:
+Abre `.env` con un editor de texto y:
+
+- cambia las tres contraseñas (`POSTGRES_PASSWORD`, `ODOO_MASTER_PASSWORD`, `ODOO_ADMIN_PASSWORD`). No uses el carácter `$`;
+- rellena `NEXTAUTH_SECRET` con una cadena aleatoria larga. Para generarla: `openssl rand -hex 32`.
+
+Luego, desde la carpeta `Odoo-Kora`:
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
 
-Espera 1-2 minutos y abre `http://localhost:8069`. Usuario `admin` y la contraseña que pusiste en `ODOO_ADMIN_PASSWORD`. Más detalle: [01 - Instalación](../01-instalacion.md).
+La primera vez tarda varios minutos (descarga Odoo y construye la web). Después:
 
-**Web:** sigue [frontend/README.md](../../frontend/README.md). Resumen: aplicar el parche en el repositorio de la web, copiar `.env.example` a `.env.local`, rellenarlo y ejecutar `npm install` y `npm run dev`. La web queda en `http://localhost:3000`.
+- Odoo: `http://localhost:8069`. Usuario `admin` y la contraseña de `ODOO_ADMIN_PASSWORD`.
+- La web: `http://localhost:3000`.
+- Correos de prueba (Mailpit): `http://localhost:8025`.
 
-En `.env.local` pon también `NEXTAUTH_SECRET`: una cadena aleatoria larga. Para generarla:
+Si solo quieres Odoo, deja vacío `COMPOSE_PROFILES=` en el `.env`. Más detalle: [01 - Instalación](../01-instalacion.md).
 
-```bash
-openssl rand -hex 32
-```
+**Qué productos salen en la portada:** en Odoo, en la ficha del producto, pestaña **Kora**, marca **Publicado en la web** y **Destacado**. Los destacados salen primero en la portada y en las colecciones (Hombre, Mujer, Kids, Sneakers); detrás van los más nuevos. Las colecciones se basan en el campo **Género** y en la **categoría** del producto (por ejemplo, la categoría `Sneakers`).
+
+**Actualizar cuando haya cambios:** en las dos carpetas, `git pull`, y luego `docker compose up -d --build` desde `Odoo-Kora`.
 
 ---
 
@@ -158,10 +179,10 @@ Es la pantalla que ve el cliente cuando elige su cuenta de Google.
 
 | Dónde | Qué |
 |---|---|
-| Web, `.env.local` | `GOOGLE_CLIENT_ID=<ID de cliente>` y `GOOGLE_CLIENT_SECRET=<secreto>` |
+| `.env` de `Odoo-Kora` | `GOOGLE_CLIENT_ID=<ID de cliente>` y `GOOGLE_CLIENT_SECRET=<secreto>` |
 | Odoo, Ajustes > Kora > Inicio de sesión con redes sociales | **ID de cliente de Google** = el mismo ID |
 
-El ID tiene que ser **exactamente el mismo** en los dos sitios: Odoo solo acepta logins hechos para ese ID. Reinicia la web (`npm run dev`) después de cambiar `.env.local`.
+El ID tiene que ser **exactamente el mismo** en los dos sitios: Odoo solo acepta logins hechos para ese ID. Si lo pones en el `.env`, Odoo también lo coge de ahí. Aplica el cambio con `docker compose up -d`.
 
 ---
 
@@ -196,7 +217,7 @@ En esa misma pantalla rellena también la **URL de la política de privacidad** 
 
 | Dónde | Qué |
 |---|---|
-| Web, `.env.local` | `FACEBOOK_CLIENT_ID=<identificador>` y `FACEBOOK_CLIENT_SECRET=<clave secreta>` |
+| `.env` de `Odoo-Kora` | `FACEBOOK_APP_ID=<identificador>` y `FACEBOOK_APP_SECRET=<clave secreta>` |
 | Odoo, Ajustes > Kora > Inicio de sesión con redes sociales | **ID de la app de Facebook** y **Clave secreta de la app de Facebook**: los mismos |
 
 ### 4.5 Publicar la app
@@ -238,7 +259,7 @@ Gmail permite unos 500 correos al día. Si la tienda envía más, usa un proveed
 | Comprobación | Cómo | Resultado esperado |
 |---|---|---|
 | Odoo arranca | Abrir `http://localhost:8069` | Pantalla de login de Odoo |
-| La web ve los productos | Abrir `http://localhost:3000` | Catálogo con fotos |
+| La web ve los productos | Abrir `http://localhost:3000` | Portada con los productos destacados y sus fotos |
 | Login con email | Registrarse y entrar | Llega el código de 6 cifras (Mailpit o Gmail) |
 | Login con Google | Botón "Continuar con Google" | Entra y aparece la foto de Google en el perfil |
 | Login con Facebook | Botón "Continuar con Facebook" | Igual |
@@ -247,6 +268,7 @@ Gmail permite unos 500 correos al día. Si la tienda envía más, usa un proveed
 | Cobro en Odoo | Kora > Cobros > Pagos de Stripe | Transacción *Confirmada* |
 | Factura en Odoo | Kora > Cobros > Facturas | Factura *Pagada* |
 | Pago en Stripe | Panel de Stripe > Pagos | Pago con la descripción `KOR-...` |
+| Mis pedidos | En la web, menú de usuario > Pedidos | Aparece el pedido con su referencia `KOR-...` |
 
 ### Si algo falla
 
@@ -260,6 +282,9 @@ Gmail permite unos 500 correos al día. Si la tienda envía más, usa un proveed
 | Facebook: "app no disponible" | La app está en modo Desarrollo | Paso 4.5 |
 | Tras elegir la cuenta, la web vuelve al login sin entrar | El ID de la web y el de Odoo no coinciden, o falta en Odoo | Pasos 3.4 y 4.4 |
 | No llegan los correos | Contraseña de aplicación incorrecta | Paso 5. Mira los errores con `docker compose logs odoo` |
+| La web no arranca: `KORA_WEB_DIR` o carpeta no encontrada | Falta la carpeta `Frontend_Kora` al lado de `Odoo-Kora` | Paso 1: clona los dos repositorios en la misma carpeta |
+| La portada sale vacía | No hay productos publicados | En Odoo, pestaña Kora del producto: **Publicado en la web** (y **Destacado** para la portada) |
+| La web dice error 502 al cargar datos | Odoo no está en marcha | `docker compose ps` y `docker compose logs odoo` |
 | El pago se hace pero el pedido no aparece | Falta el webhook y el cliente cerró la página | Paso 2.4. El pedido está en Kora > Cobros > Pagos sin completar |
 
 Más problemas y soluciones: [05 - Operación](../05-operacion.md) y [11 - Stripe](../11-stripe.md).

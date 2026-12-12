@@ -5,7 +5,10 @@ from odoo.http import request
 
 from ..tools import images as image_tools
 from .serializers import product_data, review_data
-from .utils import KoraApiError, get_json_body, json_response, kora_route, to_float
+from .utils import KoraApiError, get_json_body, json_response, kora_route, to_float, to_int
+
+
+PUBLISHED_DOMAIN = [("kora_published", "=", True), ("sale_ok", "=", True), ("type", "=", "consu")]
 
 
 def _templates():
@@ -46,13 +49,30 @@ def _apply_product_values(product, body):
 class KoraProductsController(http.Controller):
 
     @kora_route("/products", ["GET"])
-    def list_products(self, gender=None, brand=None):
-        domain = [("kora_published", "=", True), ("sale_ok", "=", True), ("type", "=", "consu")]
+    def list_products(self, gender=None, brand=None, category=None, featured=None, sort=None, limit=None):
+        """Catálogo publicado. Filtros opcionales: gender, brand, category, featured=1,
+        sort=newest (los últimos añadidos primero) y limit."""
+        domain = PUBLISHED_DOMAIN[:]
         if gender:
             domain.append(("kora_gender", "=", gender.upper()))
         if brand:
             domain.append(("kora_brand", "=ilike", brand))
-        return json_response([product_data(p) for p in _templates().search(domain, order="id")])
+        if category:
+            domain.append(("categ_id.name", "=ilike", category))
+        if featured in ("1", "true"):
+            domain.append(("kora_featured", "=", True))
+        order = "id desc" if sort == "newest" else "id"
+        limit = to_int(limit)
+        products = _templates().search(domain, order=order, limit=limit if limit and limit > 0 else None)
+        return json_response([product_data(p) for p in products])
+
+    @kora_route("/products/categories", ["GET"])
+    def list_categories(self):
+        """Categorías que tienen productos publicados (filtros de la web y panel de administración).
+        Las categorías internas de Odoo sin productos de la tienda no salen."""
+        root = request.env.ref("product.product_category_all", raise_if_not_found=False)
+        categories = _templates().search(PUBLISHED_DOMAIN).categ_id - (root or request.env["product.category"])
+        return json_response(sorted(set(categories.mapped("name")), key=str.lower))
 
     @kora_route("/products/<int:product_id>", ["GET"])
     def get_product(self, product_id):
