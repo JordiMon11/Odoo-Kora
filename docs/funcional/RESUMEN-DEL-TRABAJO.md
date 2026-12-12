@@ -174,7 +174,7 @@ Guía paso a paso: [13 - Publicar KORA gratis](../13-publicar-gratis.md).
 | Pagos | Stripe en modo de prueba |
 | Correo | Gmail |
 
-Plan B: tu propio ordenador con Cloudflare Tunnel, gratis y sin tocar el router.
+**Sin servidor (lo más fácil):** tu propio ordenador con **Tailscale Funnel**, que ya va incluido en el `docker compose` (perfil `publicar`). Es gratis, no pide tarjeta, la dirección es fija (`https://kora.tailXXXX.ts.net`) y lleva HTTPS. Solo funciona mientras el ordenador esté encendido. Si no, Cloudflare Tunnel, con dirección temporal.
 
 Para un servidor con dominio de pago, la guía general es [06 - Publicar en internet](../06-produccion.md).
 

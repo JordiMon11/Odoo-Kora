@@ -8,6 +8,7 @@ Cómo dejar la tienda en internet, siempre encendida y **sin pagar nada**, para 
 |---|---|---|
 | Servidor 24 horas | **Oracle Cloud, nivel "Always Free"**: máquina ARM de hasta 4 núcleos y 24 GB de RAM | 0 € para siempre |
 | Dominio | **DuckDNS**: `tunombre.duckdns.org` y `api.tunombre.duckdns.org` | 0 € |
+| O, sin servidor: tu ordenador + **Tailscale Funnel** | Dirección fija `https://kora.tailXXXX.ts.net`, con HTTPS incluido | 0 €, sin tarjeta |
 | HTTPS | **Let's Encrypt** (Certbot) | 0 € |
 | Odoo, PostgreSQL, la web | Software libre en Docker | 0 € |
 | Pagos | **Stripe en modo de prueba** (tarjeta `4242 4242 4242 4242`) | 0 €, no se mueve dinero real |
@@ -18,7 +19,9 @@ Para un proyecto final, Stripe se queda en **modo de prueba**. Se puede comprar 
 
 **Plan A bis**, si Oracle no te deja registrarte: **Azure for Students**, sin tarjeta (más abajo).
 
-**Plan B**, si tampoco puedes usar Azure: usar tu ordenador como servidor (al final de esta guía). Funciona, pero solo mientras el ordenador esté encendido.
+**Plan B**, si no puedes usar Oracle ni Azure: **tu ordenador como servidor con Tailscale Funnel**. Es gratis, sin tarjeta y con dirección fija (`https://kora.tailXXXX.ts.net`), pero solo funciona mientras el ordenador esté encendido.
+
+**Plan C**: tu ordenador con Cloudflare Tunnel, sin ninguna cuenta. La dirección cambia cada vez que se arranca.
 
 ---
 
@@ -320,7 +323,132 @@ Pasos que siguen: A7 (`.env`), A8 (arrancar), A9 (HTTPS), A10 (Stripe, Google, F
 
 ---
 
-## Plan B: tu ordenador como servidor (Cloudflare Tunnel)
+## Plan B: tu ordenador con dirección fija (Tailscale Funnel) ⭐ recomendado si no tienes servidor
+
+Tu ordenador hace de servidor. **Tailscale Funnel** lo publica en internet con HTTPS y una **dirección fija** que no cambia nunca:
+
+- tienda: `https://kora.tailXXXX.ts.net`
+- Odoo: `https://kora.tailXXXX.ts.net:8443`
+
+Es gratis, **sin tarjeta**, sin tocar el router y sin instalar nada aparte de Docker: Tailscale va dentro del mismo `docker compose`. Solo hace falta una cuenta de Tailscale, que se crea con **GitHub** o Google.
+
+La única condición es que la tienda está en internet **mientras el ordenador esté encendido** y Docker Desktop abierto.
+
+### T1. Prepara el ordenador
+
+1. KORA tiene que funcionar ya en tu ordenador: `http://localhost:3000` y `http://localhost:8069` (pasos de la [Guía de puesta en marcha](funcional/GUIA-PUESTA-EN-MARCHA.md)).
+2. **Docker Desktop** > **Settings** > **General** > marca **Start Docker Desktop when you sign in**.
+3. Que no se suspenda:
+   - **Windows:** Configuración > Sistema > Inicio/apagado y batería > "Suspender" = **Nunca** (al menos enchufado).
+   - **Mac:** Ajustes > Batería o Energía > "Evitar la suspensión automática".
+
+### T2. Cuenta de Tailscale
+
+1. Entra en [login.tailscale.com/start](https://login.tailscale.com/start) e inicia sesión con **GitHub** (con tu cuenta JordiMon11). También vale Google o Microsoft.
+2. Si te pregunta para qué lo usarás, elige cualquier opción.
+3. Si te pide instalar Tailscale en un dispositivo, puedes saltártelo: no hace falta.
+4. El plan **Personal** es gratuito.
+
+### T3. Activar HTTPS y apuntar el nombre de tu red
+
+1. En el panel de Tailscale, pestaña **DNS**.
+2. Apunta el **Tailnet name**, algo como `tail1234ab.ts.net`. En esta guía lo llamamos `tailXXXX.ts.net`.
+3. Baja hasta **HTTPS Certificates** y pulsa **Enable HTTPS**.
+
+### T4. Crear la clave para Docker
+
+1. Pestaña **Settings** > **Keys** > **Generate auth key...**
+2. Description: `kora`. Deja **Reusable** y **Ephemeral** sin marcar.
+3. **Generate key**. Copia la clave (`tskey-auth-...`): solo se ve una vez.
+
+La clave solo sirve para registrar la máquina la primera vez. Después, aunque caduque, la máquina sigue conectada.
+
+### T5. El `.env`
+
+En `Odoo-Kora/.env`, cambia o añade estas líneas, poniendo tu `tailXXXX.ts.net`:
+
+```dotenv
+COMPOSE_PROFILES=web,publicar
+TS_AUTHKEY=tskey-auth-...
+KORA_TS_HOSTNAME=kora
+KORA_PUBLIC_URL=https://kora.tailXXXX.ts.net:8443
+KORA_FRONTEND_URL=https://kora.tailXXXX.ts.net
+KORA_SITE_DOMAIN=kora.tailXXXX.ts.net
+ODOO_PROXY_MODE=True
+```
+
+El resto del `.env` se queda como lo tienes.
+
+### T6. Arrancar
+
+```bash
+docker compose up -d --build
+```
+
+Comprueba que Tailscale se ha conectado:
+
+```bash
+docker compose logs tunnel --tail 30
+```
+
+La primera vez tarda 1–2 minutos en sacar el certificado HTTPS.
+
+Ábrelo **desde el móvil con datos** (no con tu wifi), para comprobar que se ve desde fuera:
+
+- tienda: `https://kora.tailXXXX.ts.net`
+- Odoo: `https://kora.tailXXXX.ts.net:8443/web`
+
+En tu panel de Tailscale, pestaña **Machines**, aparecerá `kora` con la etiqueta **Funnel**.
+
+**Si los logs dicen que Funnel no está permitido:**
+
+1. En el panel, pestaña **Access controls**, comprueba que dentro de las llaves `{ }` principales hay esto (en las redes nuevas ya viene):
+
+```json
+"nodeAttrs": [
+  { "target": ["autogroup:member"], "attr": ["funnel"] }
+]
+```
+
+2. Guarda los cambios y reinicia el contenedor:
+
+```bash
+docker compose restart tunnel
+```
+
+### T7. Google, Facebook y Stripe con la dirección nueva
+
+Como la dirección es fija, esto se hace **una sola vez**.
+
+- **Google** (Credenciales > tu ID de cliente):
+  - origen `https://kora.tailXXXX.ts.net`;
+  - redirección `https://kora.tailXXXX.ts.net/api/auth/callback/google`.
+  - Deja la app en modo de prueba, con tus cuentas en **Usuarios de prueba**.
+- **Facebook** (Inicio de sesión con Facebook > Configuración):
+  - redirección `https://kora.tailXXXX.ts.net/api/auth/callback/facebook`.
+- **Stripe** (modo de prueba): crea el webhook **a mano**, como explica el punto 4 de [11 - Stripe](11-stripe.md):
+  - URL: `https://kora.tailXXXX.ts.net/payment/stripe/webhook` (sin `:8443`; la tienda se lo pasa a Odoo);
+  - copia el `whsec_...` en Odoo, en **Kora > Configuración > Stripe**.
+  - No uses el botón "Generar su webhook": pondría la dirección con `:8443`.
+
+### T8. Día a día
+
+- **Encender:** enciende el ordenador y abre Docker Desktop. KORA y el túnel arrancan solos.
+- **Dejar de publicar** (la tienda sigue en `localhost`):
+  1. Detén el túnel:
+     ```bash
+     docker compose stop tunnel
+     ```
+  2. En el `.env`, deja `COMPOSE_PROFILES=web`.
+- **Volver a publicar:** pon otra vez `COMPOSE_PROFILES=web,publicar` y arranca:
+  ```bash
+  docker compose up -d
+  ```
+- **Tus datos** son los de tu ordenador: no hay que copiar nada.
+
+---
+
+## Plan C: tu ordenador con dirección temporal (Cloudflare Tunnel)
 
 Para cuando Oracle no da máquina o para el día de la presentación. Es gratis, sin cuenta, y no hay que tocar el router. A cambio:
 

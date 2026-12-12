@@ -6,6 +6,7 @@ Todos los cambios relevantes del proyecto se documentan aquí.
 
 ### Añadido
 
+- Publicar desde tu ordenador con dirección fija y HTTPS gratis: servicio `tunnel` (Tailscale Funnel, perfil `publicar`) y `deploy/tailscale-serve.json`. Variables `TS_AUTHKEY` y `KORA_TS_HOSTNAME`.
 - Publicar gratis: [13 - Publicar KORA gratis](docs/13-publicar-gratis.md) con Oracle Cloud Always Free, DuckDNS y Let's Encrypt (plan B: tu ordenador con Cloudflare Tunnel).
 - [Resumen del trabajo](docs/funcional/RESUMEN-DEL-TRABAJO.md) (también en Word).
 - Preparado para publicar en internet: `.env.production.example`, `deploy/nginx-kora.conf` (tienda en `tudominio.com` y Odoo en `api.tudominio.com` con HTTPS) y guía [06 - Publicar KORA en internet](docs/06-produccion.md) paso a paso.

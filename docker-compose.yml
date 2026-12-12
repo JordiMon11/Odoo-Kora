@@ -138,6 +138,26 @@ services:
     ports:
       - "${KORA_BIND_IP:-127.0.0.1}:${WEB_PORT:-3000}:3000"
 
+  # Publicar en internet desde este ordenador, gratis y con dirección fija (Tailscale Funnel).
+  # La tienda queda en https://<KORA_TS_HOSTNAME>.<tu-red>.ts.net y Odoo en el mismo nombre con :8443.
+  # Se activa con COMPOSE_PROFILES=web,publicar y TS_AUTHKEY en .env. Ver docs/13-publicar-gratis.md
+  tunnel:
+    image: tailscale/tailscale:stable
+    profiles: ["publicar"]
+    restart: unless-stopped
+    hostname: ${KORA_TS_HOSTNAME:-kora}
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: ${KORA_TS_HOSTNAME:-kora}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ./deploy/tailscale-serve.json:/config/serve.json:ro
+      - tunnel-state:/var/lib/tailscale
+    depends_on:
+      - web
+      - odoo
+
   # Stripe CLI (opcional): reenvía los webhooks de Stripe en modo test a Odoo en local.
   # Arranque: docker compose --profile stripe up -d
   stripe-cli:
@@ -153,3 +173,4 @@ services:
 volumes:
   db-data:
   odoo-data:
+  tunnel-state:
