@@ -25,3 +25,23 @@ class KoraContactReport(models.Model):
             raise UserError(_("La respuesta no puede estar vacía"))
         self.write({"admin_reply": reply, "replied_at": fields.Datetime.now(), "status": "REPLIED"})
         self.env.ref("kora_api.mail_template_contact_reply").sudo().send_mail(self.id, force_send=True)
+
+    # ── Botones del formulario en Odoo ──────────────────────────────────────
+
+    def action_kora_send_reply(self):
+        """Envía al cliente por correo lo escrito en «Respuesta»."""
+        for report in self:
+            report.kora_reply(report.admin_reply)
+        return True
+
+    def action_kora_mark_read(self):
+        self.filtered(lambda r: r.status == "PENDING").write({"status": "READ"})
+        return True
+
+    def action_kora_close(self):
+        self.write({"status": "CLOSED"})
+        return True
+
+    def action_kora_reopen(self):
+        self.write({"status": "READ"})
+        return True

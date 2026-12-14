@@ -5,4 +5,4 @@ from . import bag
 from . import orders
 from . import wishlist
 from . import promotions
-from . import admin
+from . import contact

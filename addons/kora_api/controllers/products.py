@@ -1,11 +1,10 @@
-"""Catálogo: productos, imágenes y reseñas."""
+"""Catálogo (solo lectura), fotos y reseñas. Los productos se gestionan en Odoo (Kora › Catálogo)."""
 
 from odoo import http
 from odoo.http import request
 
-from ..tools import images as image_tools
 from .serializers import product_data, review_data
-from .utils import KoraApiError, get_json_body, json_response, kora_route, to_float, to_int
+from .utils import KoraApiError, get_json_body, json_response, kora_route, to_int
 
 
 PUBLISHED_DOMAIN = [("kora_published", "=", True), ("sale_ok", "=", True), ("type", "=", "consu")]
@@ -33,30 +32,6 @@ def _get_product(product_id):
     if not product or not product.active or not product.kora_published:
         raise KoraApiError(404, "Producto no encontrado")
     return product
-
-
-def _apply_product_values(product, body):
-    values = {}
-    if body.get("name") is not None:
-        values["name"] = body["name"]
-    if body.get("description") is not None:
-        values["description_sale"] = body["description"]
-    if body.get("price") is not None:
-        price = to_float(body["price"])
-        if price is None or price < 0:
-            raise KoraApiError(400, "Precio no válido")
-        values["list_price"] = price
-    if body.get("category") is not None:
-        values["categ_id"] = _templates().kora_category(body["category"]).id
-    if body.get("brand") is not None:
-        values["kora_brand"] = body["brand"]
-    if body.get("gender") is not None:
-        values["kora_gender"] = body["gender"] or False
-    product.write(values)
-    if body.get("images") is not None:
-        product.kora_set_images(body["images"])
-    if body.get("sizes") is not None:
-        product.kora_set_sizes(body["sizes"])
 
 
 class KoraProductsController(http.Controller):
@@ -105,60 +80,6 @@ class KoraProductsController(http.Controller):
     @kora_route("/products/<int:product_id>", ["GET"])
     def get_product(self, product_id):
         return json_response(product_data(_get_product(product_id)))
-
-    @kora_route("/products", ["POST"], auth="admin")
-    def create_product(self):
-        body = get_json_body()
-        if not body.get("name"):
-            raise KoraApiError(400, "El nombre es obligatorio")
-        product = _templates().create({
-            "name": body["name"],
-            "type": "consu",
-            "sale_ok": True,
-            "purchase_ok": False,
-            "taxes_id": [(5, 0, 0)],
-        })
-        _apply_product_values(product, body)
-        return json_response(product_data(product))
-
-    @kora_route("/products/<int:product_id>", ["PUT"], auth="admin")
-    def update_product(self, product_id):
-        product = _get_product(product_id)
-        _apply_product_values(product, get_json_body())
-        return json_response(product_data(product))
-
-    @kora_route("/products/<int:product_id>", ["DELETE"], auth="admin")
-    def delete_product(self, product_id):
-        """Archiva el producto para conservar el histórico de pedidos."""
-        _get_product(product_id).action_archive()
-        return json_response()
-
-    @kora_route("/products/<int:product_id>/images", ["POST"], auth="admin")
-    def upload_images(self, product_id):
-        """Sube fotos al producto. Se guardan dentro de Odoo."""
-        product = _get_product(product_id)
-        for upload in request.httprequest.files.getlist("files"):
-            if not upload or not upload.filename:
-                continue
-            content = upload.read()
-            try:
-                image_tools.check_image(content, upload.mimetype)
-            except image_tools.ImageError as exc:
-                raise KoraApiError(400, str(exc)) from exc
-            product.kora_add_image_content(content, upload.filename)
-        return json_response(product_data(product))
-
-    @kora_route("/products/<int:product_id>/images", ["DELETE"], auth="admin")
-    def delete_image(self, product_id):
-        product = _get_product(product_id)
-        product._kora_find_image(get_json_body().get("url")).unlink()
-        return json_response(product_data(product))
-
-    @kora_route("/products/<int:product_id>/images/order", ["PUT"], auth="admin")
-    def reorder_images(self, product_id):
-        product = _get_product(product_id)
-        product.kora_set_images(get_json_body().get("images") or [])
-        return json_response(product_data(product))
 
 
 class KoraReviewsController(http.Controller):

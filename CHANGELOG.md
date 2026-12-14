@@ -2,6 +2,20 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí.
 
+## [4.3.0] - 2026-12-14
+
+### Cambiado
+
+- La web ya no tiene panel `/admin`: todo se gestiona en Odoo, en el menú **Kora**.
+  - **Pedidos**: botones **Marcar enviado**, **Marcar en tránsito**, **Marcar entregado** y **Volver a pendiente**. El cliente recibe el correo de cambio de estado.
+  - **Mensajes de contacto**: botón **Enviar respuesta** (manda el correo al cliente), **Marcar leído**, **Cerrar** y **Reabrir**.
+  - Productos, fotos, tallas, stock, promociones, clientes y roles: con las pantallas que ya había en Odoo.
+
+### Eliminado
+
+- Rutas de administración de la API: `/api/admin/*` (usuarios, pedidos, mensajes, fotos en bloque, `verify`, `promote`), la gestión de promociones (`GET/POST/PUT/DELETE /api/promotions`, `toggle`) y la de productos (`POST/PUT/DELETE /products`, `/products/{id}/images`). La tienda sigue usando `/api/promotions/apply`, `/api/promotions/remove` y `/api/contact`.
+- Variable `KORA_ADMIN_SETUP_SECRET`: el rol de administrador se pone en Odoo (**Kora > Clientes > Rol Kora**).
+
 ## [4.2.0] - 2026-12-14
 
 ### Cambiado

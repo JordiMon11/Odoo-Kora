@@ -1,0 +1,60 @@
+from odoo.tests import tagged
+
+from .common import KoraApiCase
+
+
+@tagged("post_install", "-at_install", "kora_api")
+class TestBackoffice(KoraApiCase):
+    """La gestión de la tienda se hace en Odoo: la web ya no tiene panel /admin."""
+
+    def _order(self):
+        bag_id = self.call("POST", "/bag/guest").json()["id"]
+        self.call("POST", "/bag/items", {"bagId": bag_id, "productId": self.product.id, "sizeId": self.size_40.id, "quantity": 1})
+        order_id = self.call("POST", f"/orders/from-bag/{bag_id}", {}, user=self.customer).json()["id"]
+        return self.env["sale.order"].browse(order_id)
+
+    def test_admin_api_removed(self):
+        for method, path in [("GET", "/api/admin/orders"), ("GET", "/api/admin/users"),
+                             ("GET", "/api/admin/reports"), ("POST", "/api/admin/promote"),
+                             ("GET", "/api/promotions")]:
+            response = self.call(method, path, {} if method == "POST" else None, user=self.admin)
+            self.assertIn(response.status_code, (404, 405), f"{method} {path} ya no debe existir")
+        self.assertIn(self.call("POST", "/products", {"name": "X"}, user=self.admin).status_code, (404, 405))
+        self.assertIn(self.call("DELETE", f"/products/{self.product.id}", user=self.admin).status_code, (404, 405))
+        self.assertTrue(self.product.active)
+
+    def test_order_status_buttons(self):
+        order = self._order()
+        self.assertEqual(order.kora_status, "PENDING")
+        order.with_context(kora_status="SHIPPED").action_kora_set_status()
+        self.assertEqual(order.kora_status, "SHIPPED")
+        mail = self.env["mail.mail"].search([("subject", "=", f"📦 Pedido {order.name} — Enviado | KORA")], limit=1)
+        self.assertTrue(mail, "El cliente recibe un correo al cambiar el estado")
+        self.assertEqual(self.call("GET", f"/orders/{order.id}", user=self.customer).json()["status"], "SHIPPED")
+        with self.assertRaises(Exception):
+            order.with_context(kora_status="PERDIDO").action_kora_set_status()
+
+    def test_contact_message_buttons(self):
+        self.assertEqual(self.call("POST", "/api/contact", {"email": "x@x.test"}).status_code, 400)
+        self.call("POST", "/api/contact", {"name": "Luis", "email": "luis@x.test", "subject": "Talla", "message": "Hola"})
+        report = self.env["kora.contact.report"].search([("email", "=", "luis@x.test")])
+        self.assertEqual(report.status, "PENDING")
+
+        report.action_kora_mark_read()
+        self.assertEqual(report.status, "READ")
+        with self.assertRaises(Exception):
+            report.action_kora_send_reply()  # sin texto no se envía
+        report.admin_reply = "Respuesta"
+        report.action_kora_send_reply()
+        self.assertEqual(report.status, "REPLIED")
+        self.assertTrue(report.replied_at)
+        self.assertTrue(self.env["mail.mail"].search([("email_to", "ilike", "luis@x.test")], limit=1))
+        report.action_kora_close()
+        self.assertEqual(report.status, "CLOSED")
+        report.action_kora_reopen()
+        self.assertEqual(report.status, "READ")
+
+    def test_admin_role(self):
+        """El rol de administrador (para borrar reseñas en la web) se asigna en Odoo."""
+        self.customer.kora_role = "admin"
+        self.assertEqual(self.call("GET", "/users/me", user=self.customer).json()["role"], "ADMIN")

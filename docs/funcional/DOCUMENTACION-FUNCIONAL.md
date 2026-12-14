@@ -104,7 +104,7 @@ En palabras:
 
 | Bloque | Qué se ha hecho |
 |---|---|
-| Sustituir Spring por Odoo | Las 58 "puertas" (endpoints) que usaba la web, con las mismas direcciones y las mismas respuestas |
+| Sustituir Spring por Odoo | Las "puertas" (endpoints) que usa la tienda, con las mismas direcciones y las mismas respuestas. Las de administración se quitaron en la 4.3: la gestión se hace en Odoo |
 | Compras | Cada compra es un **pedido de Odoo**, con su pago de Stripe, su factura y su cobro en contabilidad |
 | Pagos | Integración con el **módulo oficial de Stripe de Odoo**, con comprobación del importe |
 | Fotos | Todas las fotos (productos y perfiles) **se guardan en Odoo**. Ya no se usa Cloudinary ni otras webs |
@@ -116,7 +116,7 @@ En palabras:
 | Migración | Script para pasar usuarios, productos, pedidos y contraseñas de Spring a Odoo conservando los números |
 | Pantallas de Odoo | Menú **Kora** con todo lo de la tienda y **Ajustes > Kora** para configurarla |
 | Web | Adaptada a Odoo en su propio repositorio (Frontend_Kora), arranca junto a Odoo con Docker |
-| Pruebas | 64 pruebas automáticas y una prueba completa con navegador |
+| Pruebas | 59 pruebas automáticas y una prueba completa con navegador |
 | Documentación | Guías técnicas (`docs/01` a `docs/12`) y este documento |
 
 ### 4.2 Cambios de la versión 4.0 (la última)
@@ -217,7 +217,7 @@ Una vez pagado, el administrador mueve el pedido por estos estados. El cliente r
 
 | Foto | Cómo se sube | Dónde se guarda |
 |---|---|---|
-| Fotos de producto | Desde el panel de administración de la web, o en Odoo: producto > pestaña **Kora** | En el producto. La primera es la foto principal, la que se ve en las listas de Odoo |
+| Fotos de producto | En Odoo: Kora > Catálogo > Productos > abrir el producto > pestaña **Kora**. Se ordenan arrastrándolas | En el producto. La primera es la foto principal, la que se ve en las listas de Odoo |
 | Foto de perfil | El cliente la sube en **Mi perfil** | En la ficha del cliente en Odoo |
 | Foto de Google o Facebook | Al entrar por primera vez con Google o Facebook | Odoo la descarga y la guarda en la ficha del cliente |
 | Fotos que había en Cloudinary o en Spring | Al migrar o al actualizar el módulo | Odoo las descarga y las guarda |
@@ -260,7 +260,7 @@ Para que funcione hay que dar de alta la tienda en Google y en Facebook y poner 
 - **Cambiar contraseña** desde el perfil. Se avisa por correo.
 - **Contraseñas de Spring**: los clientes que ya tenían cuenta entran con su contraseña de siempre. Odoo la reconoce y la convierte a su formato en el primer acceso, sin que el cliente note nada.
 - **Límite de intentos**: tras varios intentos fallidos de contraseña o de código, se bloquea un rato para evitar ataques. El código de 6 cifras se anula tras 5 fallos.
-- **Roles**: cada cliente es *Usuario* o *Administrador* (Kora > Clientes > Rol Kora). Los administradores ven el panel de administración en la web.
+- **Roles**: cada cliente es *Usuario* o *Administrador* (Kora > Clientes > Rol Kora). En la web, un administrador puede borrar cualquier reseña. Todo lo demás se gestiona en Odoo: la web no tiene panel de administración.
 
 ---
 
@@ -274,8 +274,8 @@ Los correos tienen el mismo diseño que con Spring. El remitente y el correo de 
 | Restablecer contraseña | Al pedir "He olvidado mi contraseña" |
 | Contraseña actualizada | Al cambiar o restablecer la contraseña |
 | Pedido confirmado (con la factura PDF) | Al completarse el pago |
-| Cambio de estado del pedido | Cuando el administrador lo marca como enviado, en tránsito o entregado |
-| Respuesta a un mensaje de contacto | Cuando el administrador responde desde el panel de administración de la web (Reportes) |
+| Cambio de estado del pedido | Cuando en Odoo se pulsa **Marcar enviado**, **Marcar en tránsito** o **Marcar entregado** en el pedido |
+| Respuesta a un mensaje de contacto | Cuando en Odoo se escribe la respuesta y se pulsa **Enviar respuesta** (Kora > Mensajes de contacto) |
 
 Odoo tiene sus propios correos de "pedido confirmado" y "pago recibido". Para los pedidos de KORA están desactivados, para que el cliente no reciba correos repetidos.
 
@@ -289,15 +289,15 @@ Se entra en Odoo (en local, `http://localhost:8069`) con el usuario administrado
 
 | Menú | Para qué sirve |
 |---|---|
-| **Pedidos** | Pedidos pagados. Desde aquí se cambia el estado (Pendiente, Enviado...) y se ve el pago |
-| **Catálogo > Productos** | Crear y editar productos: nombre, precio, marca, género, fotos (pestaña Kora) |
+| **Pedidos** | Pedidos pagados. Con los botones de arriba se cambia el estado (Enviado, En tránsito, Entregado) y se avisa al cliente; en la pestaña Kora se ve el pago |
+| **Catálogo > Productos** | Crear y editar productos: nombre, precio, marca, género, fotos (pestaña Kora) y tallas (pestaña **Atributos y variantes**, atributo *Talla*) |
 | **Catálogo > Stock por talla** | Cuántas unidades hay de cada talla |
 | **Catálogo > Promociones** | Códigos de descuento: porcentaje o importe, fechas, número máximo de usos |
 | **Catálogo > Reseñas** | Ver y borrar reseñas |
 | **Clientes > Clientes** | Datos de los clientes y su rol (usuario o administrador) |
 | **Clientes > Bolsas** | Carritos activos, pagados y caducados |
 | **Clientes > Favoritos** | Productos guardados por los clientes |
-| **Clientes > Mensajes de contacto** | Mensajes del formulario de contacto y sus respuestas (se responden desde el panel de administración de la web) |
+| **Mensajes de contacto** | Mensajes del formulario de contacto. Se responden desde el propio mensaje con **Enviar respuesta** |
 | **Cobros > Pagos de Stripe** | Cada cobro: referencia, importe, tarjeta, estado. Desde aquí se hacen los **reembolsos** |
 | **Cobros > Facturas** | Facturas de la tienda, con su estado de pago |
 | **Cobros > Pagos sin completar** | Presupuestos de clientes que empezaron a pagar y no terminaron |
@@ -314,15 +314,16 @@ Se entra en Odoo (en local, `http://localhost:8069`) con el usuario administrado
 
 | Quiero... | Cómo |
 |---|---|
-| Marcar un pedido como enviado | Kora > Pedidos > abrir el pedido > campo **Estado Kora** = Enviado. El cliente recibe un correo |
+| Marcar un pedido como enviado | Kora > Pedidos > abrir el pedido > botón **Marcar enviado**. El cliente recibe un correo. Después, **Marcar en tránsito** y **Marcar entregado** |
 | Devolver el dinero de una compra | Kora > Cobros > Pagos de Stripe > abrir el pago > **Reembolsar** |
 | Ver la factura de un pedido | Abrir el pedido > botón **Facturas**, o Kora > Cobros > Facturas |
-| Añadir un producto | Kora > Catálogo > Productos > Nuevo. Precio, tallas con stock, fotos en la pestaña Kora y **Publicado en Kora** marcado |
-| Crear un código de descuento | Kora > Catálogo > Promociones > Nuevo |
+| Añadir un producto | Kora > Catálogo > Productos > Nuevo. Precio; tallas en **Atributos y variantes** (atributo *Talla*); fotos en la pestaña Kora; **Publicado en Kora** marcado. El stock de cada talla, en Kora > Catálogo > Stock por talla |
+| Crear un código de descuento | Kora > Catálogo > Promociones > Nuevo. Para desactivarlo, desmarcar **Activa** |
+| Responder un mensaje de contacto | Kora > Mensajes de contacto > abrir el mensaje > escribir en **Respuesta** > **Enviar respuesta**. El cliente la recibe por correo |
 | Hacer administrador a alguien | Kora > Clientes > abrir el cliente > **Rol Kora** = Administrador |
 | Ver quién no terminó de pagar | Kora > Cobros > Pagos sin completar |
 
-La web también tiene un panel de administración (para usuarios con rol Administrador) con productos, fotos, pedidos, usuarios, promociones e informes. Todo lo que se hace allí se guarda en Odoo.
+La web **no tiene panel de administración** (desde la versión 4.3): todo se gestiona aquí, en Odoo. Así hay un solo sitio para todo y la web solo enseña la tienda.
 
 ---
 
@@ -374,7 +375,7 @@ Detalle técnico de todas las opciones: [02 - Configuración](../02-configuracio
 
 | Prueba | Resultado |
 |---|---|
-| 64 pruebas automáticas del módulo (login, catálogo, bolsa, promociones, pagos, pedidos, facturas, fotos, Google, Facebook, administración, migración) | 64 de 64 correctas |
+| 59 pruebas automáticas del módulo (login, catálogo, bolsa, promociones, pagos, pedidos, facturas, fotos, Google, Facebook, botones de gestión en Odoo, migración) | 59 de 59 correctas |
 | Compra completa con navegador real, la web real y Odoo real, con un simulador de Stripe | 18 de 18 comprobaciones correctas |
 | Compilación de la web para producción | Correcta |
 | Actualización de una base de datos existente (fotos antiguas movidas a Odoo) | Correcta |

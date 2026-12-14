@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from odoo import fields
 from odoo.tests import tagged
+from odoo.tools import mute_logger
 
 from .common import KoraApiCase
 
@@ -79,17 +80,18 @@ class TestShop(KoraApiCase):
         self.assertEqual(self.call("POST", f"/orders/from-bag/{bag_id}", {}, user=self.customer).status_code, 402)
 
     def test_promotions(self):
-        promo = {"code": "verano", "discountType": "PERCENTAGE", "discountValue": 25, "minOrderAmount": 50}
-        created = self.call("POST", "/api/promotions", promo, user=self.admin)
-        self.assertEqual(created.status_code, 201)
-        self.assertEqual(created.json()["code"], "VERANO")
-        self.assertEqual(self.call("POST", "/api/promotions", promo, user=self.admin).status_code, 409)
+        # Las promociones se crean en Odoo (Kora › Catálogo › Promociones)
+        Promotion = self.env["kora.promotion"]
+        promo = Promotion.create({"code": " verano ", "discount_type": "PERCENTAGE", "discount_value": 25,
+                                  "min_order_amount": 50})
+        self.assertEqual(promo.code, "VERANO")
+        with self.assertRaises(Exception), self.cr.savepoint(), mute_logger("odoo.sql_db"):
+            Promotion.create({"code": "VERANO", "discount_value": 5})
 
         applied = self.call("POST", "/api/promotions/apply", {"code": "Verano", "orderTotal": 100}).json()
         self.assertEqual((applied["discount"], applied["newTotal"]), (25.0, 75.0))
         self.assertEqual(self.call("POST", "/api/promotions/apply", {"code": "VERANO", "orderTotal": 10}).status_code, 400)
         self.assertEqual(self.call("POST", "/api/promotions/apply", {"code": "NOEXISTE"}).status_code, 404)
 
-        self.call("PATCH", f"/api/promotions/{created.json()['id']}/toggle", user=self.admin)
+        promo.is_active = False
         self.assertEqual(self.call("POST", "/api/promotions/apply", {"code": "VERANO"}).status_code, 410)
-        self.assertEqual(self.call("GET", "/api/promotions", user=self.customer).status_code, 403)

@@ -50,7 +50,6 @@ params = env["ir.config_parameter"].sudo()
 mapping = {
     "kora.frontend_url": "KORA_FRONTEND_URL",
     "kora.mail_from": "KORA_MAIL_FROM",
-    "kora.admin_setup_secret": "KORA_ADMIN_SETUP_SECRET",
     "kora.oauth_secret": "KORA_OAUTH_SECRET",
     "kora.help_email": "KORA_HELP_EMAIL",
     "kora.rate_limit": "KORA_RATE_LIMIT",

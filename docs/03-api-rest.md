@@ -30,11 +30,12 @@ Niveles de acceso usados en las tablas:
 |---|---|
 | Público | Sin token |
 | Usuario | Token válido de cualquier cliente |
-| Admin | Token de un usuario con rol `ADMIN` |
+
+La web no tiene panel de administración: productos, fotos, tallas, pedidos, promociones, clientes y mensajes se gestionan en Odoo (menú **Kora**). Por eso la API no tiene rutas de administración.
 
 ## Formato
 
-- Peticiones con cuerpo: `Content-Type: application/json` (salvo la subida de imágenes, `multipart/form-data`).
+- Peticiones con cuerpo: `Content-Type: application/json` (salvo la foto de perfil, `multipart/form-data`).
 - Fechas en ISO 8601 (`2026-12-04T13:30:22`).
 - Campos vacíos como `null`.
 - Errores, igual que Spring:
@@ -48,7 +49,7 @@ Niveles de acceso usados en las tablas:
 | `400` | Datos no válidos (contraseña débil, stock insuficiente, cantidad no válida...) |
 | `401` | Sin token, token caducado o credenciales incorrectas |
 | `402` | Pedido de una bolsa sin pago completado en Stripe |
-| `403` | Ruta de admin sin rol `ADMIN`, o secreto incorrecto |
+| `403` | El recurso es de otro usuario (por ejemplo, borrar una reseña ajena sin rol `ADMIN`) |
 | `404` | El recurso no existe o no es del usuario |
 | `409` | Email, nombre de usuario o código de promoción ya existentes |
 | `410` | Bolsa caducada o promoción no disponible |
@@ -100,12 +101,6 @@ Usuario:
 | GET | `/kora/fotos/{id}?w=&h=` | Público | Foto de producto. `w` y `h` (opcionales): ancho y alto máximos; Odoo la reduce sin deformarla. Con `v` el navegador la guarda en caché un año |
 | GET | `/products/categories` | Público | Nombres de las categorías que tienen productos publicados, en orden alfabético |
 | GET | `/products/{id}` | Público | Detalle |
-| POST | `/products` | Admin | Crear |
-| PUT | `/products/{id}` | Admin | Modificar (solo los campos enviados) |
-| DELETE | `/products/{id}` | Admin | Archivar |
-| POST | `/products/{id}/images` | Admin | Subir imágenes (`multipart/form-data`, campo `files`) |
-| DELETE | `/products/{id}/images` | Admin | Quitar imagen `{url}` |
-| PUT | `/products/{id}/images/order` | Admin | Reordenar `{images: [url, ...]}` |
 | GET | `/products/{id}/reviews` | Público | Reseñas `{id, userId, userName, rating, comment, createdAt}` (`userId` es nuevo, para que la web muestre el botón de borrar al autor) |
 | POST | `/products/{id}/reviews` | Usuario | Crear o actualizar la reseña propia `{rating 1-5, comment}` |
 | DELETE | `/reviews/{id}` | Usuario (autor) o Admin | Borrar reseña |
@@ -121,9 +116,9 @@ Producto:
 }
 ```
 
-Todas las fotos están guardadas en Odoo y las sirve Odoo: no se usa ningún servicio externo. Si en `POST`/`PUT` se envían URLs externas en `images`, Odoo descarga cada foto y la guarda (si una no se puede descargar responde `400`). Las fotos subidas (`/products/{id}/images`) se comprueban: solo imágenes, máximo 10 MB.
+Todas las fotos están guardadas en Odoo y las sirve Odoo: no se usa ningún servicio externo. Los productos, sus fotos y sus tallas se crean y modifican en Odoo (**Kora > Catálogo > Productos**); la API del catálogo es solo de lectura.
 
-`gender`: `MEN`, `WOMEN`, `UNISEX` o `KIDS`. En `POST`/`PUT`, `sizes` es `[{size, stock}]` y sustituye las tallas existentes.
+`gender`: `MEN`, `WOMEN`, `UNISEX` o `KIDS`.
 
 ## Bolsa
 
@@ -169,7 +164,7 @@ Flujo (detalle en [11 - Stripe](11-stripe.md)):
 
 Errores de `create-payment-intent`: `401` sin sesión (las bolsas de invitado deben iniciar sesión para pagar), `404` bolsa de otro usuario o inexistente, `400` bolsa pagada, vacía, caducada o total menor de 0,50 €, `503` Stripe no está activado en Odoo.
 
-Los pedidos sin pagar (presupuestos) no aparecen en `/orders` ni en el panel de administración: se ven en Odoo en **Kora > Cobros > Pagos sin completar** y se cancelan solos al caducar la bolsa.
+Los pedidos sin pagar (presupuestos) no aparecen en `/orders` ni en **Kora > Pedidos**: se ven en Odoo en **Kora > Cobros > Pagos sin completar** y se cancelan solos al caducar la bolsa.
 
 El pedido se numera `KOR-` + ID con 6 cifras (`KOR-000021`), igual en la web, los correos, la factura y Odoo.
 
@@ -200,48 +195,20 @@ Los campos `promo*` solo aparecen si el pedido tiene descuento.
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
-| GET | `/api/promotions` | Admin | Lista |
-| GET | `/api/promotions/{id}` | Admin | Detalle |
-| POST | `/api/promotions` | Admin | Crear |
-| PUT | `/api/promotions/{id}` | Admin | Modificar |
-| DELETE | `/api/promotions/{id}` | Admin | Borrar |
-| PATCH | `/api/promotions/{id}/toggle` | Admin | Activar / desactivar |
 | POST | `/api/promotions/apply` | Público | Validar `{code, orderTotal}`. Con `bagId` además guarda el código en la bolsa y ajusta el cobro de Stripe |
 | POST | `/api/promotions/remove` | Público | Quitar el código de la bolsa `{bagId}` |
 
-```json
-{
-  "id": 2, "code": "VERANO", "description": "Rebajas", "discountType": "PERCENTAGE", "discountValue": 25,
-  "minOrderAmount": 50, "maxUses": null, "currentUses": 0, "startDate": null, "endDate": null,
-  "active": true, "applicableCategory": null, "valid": true
-}
-```
-
-`discountType`: `PERCENTAGE` o `FIXED`. El código se guarda en mayúsculas y se busca sin distinguir mayúsculas. `apply` devuelve `{valid, code, description, discountType, discountValue, discount, newTotal}`. Al crear el pedido se suma un uso (`currentUses`).
+Las promociones se crean en Odoo (**Kora > Catálogo > Promociones**). `discountType`: `PERCENTAGE` o `FIXED`. El código se guarda en mayúsculas y se busca sin distinguir mayúsculas. `apply` devuelve `{valid, code, description, discountType, discountValue, discount, newTotal}`. Al crear el pedido se suma un uso (`currentUses`).
 
 Límite de intentos (`429`): login 10 cada 15 min, `check-email` 30 cada 15 min, envío de código 2FA 5 cada 15 min, verificación 10 cada 15 min y recuperar contraseña 5 por hora, por IP y por email. El código 2FA deja de valer tras 5 intentos fallidos.
-
-## Administración
-
-| Método | Ruta | Acceso | Descripción |
-|---|---|---|---|
-| POST | `/api/admin/verify` | Admin | Revalida la contraseña `{password}` → `{status: "ok"}` |
-| POST | `/api/admin/promote` | Secreto | `{secret, email}` convierte un usuario en admin. Desactivado si `KORA_ADMIN_SETUP_SECRET` está vacío |
-| GET | `/api/admin/users` | Admin | Usuarios de la tienda |
-| GET | `/api/admin/orders` | Admin | Todos los pedidos |
-| PATCH | `/api/admin/orders/{id}/status` | Admin | `{status}`. Envía correo al cliente |
-| POST | `/api/admin/bulk-images/preview` | Admin | `[{productId, urls, replace}]` → resumen sin guardar |
-| POST | `/api/admin/bulk-images` | Admin | Aplica las imágenes |
 
 ## Contacto
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
 | POST | `/api/contact` | Público | `{name, email, subject, message}` → 201 |
-| GET | `/api/admin/reports` | Admin | Mensajes recibidos |
-| PATCH | `/api/admin/reports/{id}/status` | Admin | `{status}`: `PENDING`, `READ`, `REPLIED`, `CLOSED` |
-| POST | `/api/admin/reports/{id}/reply` | Admin | `{reply}`. Envía la respuesta por correo y marca `REPLIED` |
-| DELETE | `/api/admin/reports/{id}` | Admin | Borrar |
+
+Los mensajes se leen y se responden en Odoo (**Kora > Mensajes de contacto**): el botón **Enviar respuesta** manda la respuesta por correo.
 
 ## Correos enviados
 

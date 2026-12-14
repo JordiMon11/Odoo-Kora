@@ -1,6 +1,5 @@
 import base64
 import logging
-import re
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
@@ -8,8 +7,6 @@ from odoo.exceptions import UserError
 from ..tools import images as image_tools
 
 _logger = logging.getLogger(__name__)
-# Id de la foto en su dirección: /kora/fotos/<id> (actual) o /web/image/kora.product.image/<id>/... (antigua)
-IMAGE_URL_ID = re.compile(r"(?:/kora/fotos/|/web/image/kora\.product\.image/)(\d+)\b")
 PHOTO_PATH = "/kora/fotos"
 
 GENDERS = [("MEN", "Hombre"), ("WOMEN", "Mujer"), ("KIDS", "Niños"), ("UNISEX", "Unisex")]
@@ -38,48 +35,6 @@ class ProductTemplate(models.Model):
         """Fotos que ve la web: solo las guardadas en Odoo (las externas pendientes no se publican)."""
         self.ensure_one()
         return self.kora_image_ids.filtered("image").sorted("sequence").mapped("url")
-
-    def _kora_find_image(self, url):
-        match = IMAGE_URL_ID.search(url or "")
-        if match:
-            return self.kora_image_ids.filtered(lambda image: image.id == int(match.group(1)))[:1]
-        return self.kora_image_ids.filtered(lambda image: url in (image.url, image.external_url))[:1]
-
-    def kora_add_image_content(self, content, filename, sequence=None):
-        """Guarda una foto subida (bytes) en Odoo."""
-        self.ensure_one()
-        if sequence is None:
-            sequence = max(self.kora_image_ids.mapped("sequence") or [-1]) + 1
-        return self.env["kora.product.image"].sudo().create({
-            "product_tmpl_id": self.id,
-            "name": filename,
-            "image": base64.b64encode(content),
-            "sequence": sequence,
-        })
-
-    def kora_set_images(self, urls):
-        """Deja las fotos en el orden recibido. Las URL externas se descargan a Odoo."""
-        self.ensure_one()
-        kept = self.env["kora.product.image"]
-        for index, url in enumerate(dict.fromkeys(url for url in urls or [] if url)):
-            image = self._kora_find_image(url)
-            if image:
-                image.sequence = index
-            elif url.startswith(("http://", "https://")):
-                try:
-                    content, name = image_tools.download(url)
-                except image_tools.ImageError as exc:
-                    raise UserError(str(exc)) from exc
-                image = self.kora_add_image_content(content, name, index)
-            else:
-                continue
-            kept |= image
-        (self.kora_image_ids - kept).unlink()
-
-    def kora_add_images(self, urls):
-        self.ensure_one()
-        current = self.kora_image_urls()
-        self.kora_set_images(current + [url for url in urls if url not in current])
 
     def _kora_sync_main_image(self):
         """La primera foto de la tienda es también la imagen del producto en Odoo."""

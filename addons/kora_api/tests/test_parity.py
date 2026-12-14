@@ -60,9 +60,8 @@ class TestParity(KoraApiCase):
     def test_status_email(self):
         bag_id = self._bag_with(1)
         order = self.call("POST", f"/orders/from-bag/{bag_id}", {}, user=self.customer).json()
-        response = self.call("PATCH", f"/api/admin/orders/{order['id']}/status", {"status": "SHIPPED"}, user=self.admin)
-        self.assertEqual(response.status_code, 200)
         sale = self.env["sale.order"].browse(order["id"])
+        sale.with_context(kora_status="SHIPPED").action_kora_set_status()  # botón «Marcar enviado» en Odoo
         mail = self.env["mail.mail"].search([("subject", "=", f"📦 Pedido {sale.name} — Enviado | KORA")], limit=1)
         self.assertTrue(mail)
         self.assertIn("Progreso del pedido", mail.body_html)

@@ -238,6 +238,13 @@ class SaleOrder(models.Model):
             self.kora_status = status
             self._kora_send_mail("kora_api.mail_template_order_status")
 
+    def action_kora_set_status(self):
+        """Botones del pedido en Odoo: cambian el estado y avisan al cliente por correo."""
+        status = self.env.context.get("kora_status")
+        for order in self:
+            order.kora_set_status(status)
+        return True
+
     def _kora_send_mail(self, template_xmlid):
         self.ensure_one()
         if self.partner_id.email:

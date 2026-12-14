@@ -14,7 +14,7 @@ El módulo `kora_api` sustituye al backend Spring Boot anterior con las mismas r
 
 ## Estado y qué hay que hacer para que funcione
 
-**Hecho (versión 4.1):** API completa de Spring en Odoo, compras y cobros con el módulo oficial de Stripe de Odoo (pedido, factura y cobro contable), fotos guardadas en Odoo, login con email + código, Google y Facebook comprobado por Odoo, correos con factura PDF, promociones, migración de datos desde Spring, panel de gestión en Odoo, la web adaptada y arrancando con el mismo Docker, y 64 pruebas automáticas.
+**Hecho (versión 4.3):** API completa de Spring en Odoo, compras y cobros con el módulo oficial de Stripe de Odoo (pedido, factura y cobro contable), fotos guardadas en Odoo, login con email + código, Google y Facebook comprobado por Odoo, correos con factura PDF, promociones, migración de datos desde Spring, toda la gestión en Odoo (la web no tiene panel `/admin`), la web adaptada y arrancando con el mismo Docker, y 59 pruebas automáticas.
 
 **Pendiente para que la tienda funcione de verdad** (no es código: son cuentas y claves que tiene que crear el responsable):
 
@@ -53,7 +53,7 @@ El módulo `kora_api` sustituye al backend Spring Boot anterior con las mismas r
 | Base de datos | PostgreSQL 17 |
 | Arranque | Automático: crea la BD, instala módulos e idioma, fija la contraseña de admin |
 | Seguridad | Gestor de bases de datos desactivado, contraseñas en `.env` fuera de Git |
-| API | Módulo `kora_api`: los 58 endpoints de Spring con JWT y el mismo JSON, más `/api/promotions/remove` |
+| API | Módulo `kora_api`: las rutas de Spring que usa la tienda, con JWT y el mismo JSON. La gestión (productos, pedidos, promociones, mensajes) se hace en Odoo |
 | Pagos | Módulo oficial de Stripe de Odoo: cada compra es un pedido de Odoo con su transacción, factura y cobro contable |
 | Correo | Los 6 correos de Spring con su diseño, factura PDF adjunta y número `KOR-000012`; Mailpit en desarrollo |
 | Seguridad de acceso | Límite de intentos en login, 2FA y recuperar contraseña; código 2FA anulado tras 5 fallos |
@@ -131,12 +131,11 @@ Mismas rutas y JSON que el backend Spring. Autenticación con JWT: `Authorizatio
 |---|---|
 | Autenticación | `/auth/register`, `/auth/login`, `/auth/oauth-login`, `/auth/2fa/*`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` |
 | Perfil | `GET` / `PUT /users/me` |
-| Catálogo | `/products`, `/products/{id}`, imágenes, reseñas |
+| Catálogo | `/products`, `/products/{id}`, `/kora/fotos/{id}`, reseñas |
 | Bolsa | `/bag/me`, `/bag/guest`, `/bag/{id}`, `/bag/items` |
 | Pago y pedidos | `/checkout/create-payment-intent/{bagId}`, `/payment/stripe/webhook`, `/orders`, `/orders/from-bag/{bagId}` |
 | Favoritos | `/wishlist` |
-| Promociones | `/api/promotions`, `/api/promotions/apply` |
-| Administración | `/api/admin/*` |
+| Promociones | `/api/promotions/apply`, `/api/promotions/remove` |
 | Contacto | `/api/contact` |
 | Utilidades | `/api/v1/health`, `/api/v1/me` |
 

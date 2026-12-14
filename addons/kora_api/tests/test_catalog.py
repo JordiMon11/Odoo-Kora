@@ -62,75 +62,40 @@ class TestCatalog(KoraApiCase):
         self.assertIn("Sneakers", categories)
         self.assertNotIn("Services", categories)  # categoría interna de Odoo sin productos
 
-    def test_admin_only(self):
-        self.assertEqual(self.call("POST", "/products", {"name": "X"}).status_code, 401)
-        self.assertEqual(self.call("POST", "/products", {"name": "X"}, user=self.customer).status_code, 403)
-
-    def test_create_update_delete(self):
-        body = {
-            "name": "Bota", "description": "Piel", "price": 120, "category": "Botas", "brand": "Kora",
-            "gender": "MEN", "images": ["https://img/a.jpg"], "sizes": [{"size": "42", "stock": 2}],
-        }
-        created = self.call("POST", "/products", body, user=self.admin).json()
-        self.assertEqual(created["category"], "Botas")
-        self.assertEqual(created["gender"], "MEN")
-        self.assertEqual(created["sizes"][0]["stock"], 2)
-
-        updated = self.call("PUT", f"/products/{created['id']}", {"price": 99.5, "sizes": [{"size": "43", "stock": 7}]}, user=self.admin).json()
-        self.assertEqual(updated["price"], 99.5)
-        self.assertEqual([(s["size"], s["stock"]) for s in updated["sizes"]], [("43", 7)])
-
-        self.assertEqual(self.call("DELETE", f"/products/{created['id']}", user=self.admin).status_code, 200)
-        self.assertEqual(self.call("GET", f"/products/{created['id']}").status_code, 404)
-
-    def test_images_are_stored_in_odoo(self):
-        path = f"/products/{self.product.id}"
-        product = self.call("PUT", path, {"images": ["https://img/1.jpg", "https://img/2.jpg"]}, user=self.admin).json()
-        self.assertEqual(self.downloads, ["https://img/1.jpg", "https://img/2.jpg"])
-        first, second = product["images"]
-        self.assertIn(ODOO_IMAGE, first, "La web recibe la foto servida por Odoo, no la externa")
+    def test_photos_are_served_by_odoo(self):
+        """Las fotos se suben en Odoo (Kora › Catálogo › Productos › Fotos) y la web las recibe de Odoo."""
+        Photo = self.env["kora.product.image"]
+        first = Photo.create({"product_tmpl_id": self.product.id, "name": "1.png", "sequence": 0,
+                              "image": base64.b64encode(PNG)})
+        second = Photo.create({"product_tmpl_id": self.product.id, "name": "2.png", "sequence": 1,
+                               "image": base64.b64encode(PNG)})
+        images = self.call("GET", f"/products/{self.product.id}").json()["images"]
+        self.assertEqual(len(images), 2)
+        url = images[0]
+        self.assertIn(f"{ODOO_IMAGE}{first.id}", url, "La web recibe la foto servida por Odoo")
         self.assertTrue(self.product.image_1920, "La primera foto es la imagen del producto en Odoo")
 
         # La foto se ve sin iniciar sesión
-        response = self.url_open(first[first.index(ODOO_IMAGE):])
+        response = self.url_open(url[url.index(ODOO_IMAGE):])
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.headers["Content-Type"].startswith("image/"))
         self.assertIn("immutable", response.headers.get("Cache-Control", ""), "Con ?v= el navegador la guarda")
 
         # Se puede pedir a un tamaño concreto y Odoo la reduce sin deformarla
-        photo_path = first[first.index(ODOO_IMAGE):].split("?")[0]
-        photo_id = int(photo_path.rsplit("/", 1)[1])
         big = io.BytesIO()
         Image.new("RGB", (200, 100), "white").save(big, format="PNG")
-        self.env["kora.product.image"].browse(photo_id).image = base64.b64encode(big.getvalue())
-        small = self.url_open(f"{photo_path}?w=50")
+        first.image = base64.b64encode(big.getvalue())
+        small = self.url_open(f"{ODOO_IMAGE}{first.id}?w=50")
         self.assertEqual(small.status_code, 200)
         self.assertEqual(Image.open(io.BytesIO(small.content)).size, (50, 25))
         self.assertEqual(self.url_open(f"{ODOO_IMAGE}999999").status_code, 404)
 
-        # Las direcciones antiguas de Odoo también se reconocen al reordenar o borrar
-        legacy = f"http://localhost:8069/web/image/kora.product.image/{photo_id}/image?unique=1"
-        self.assertEqual(self.product._kora_find_image(legacy).id, photo_id)
-
-        reordered = self.call("PUT", f"{path}/images/order", {"images": [second, first]}, user=self.admin).json()
-        self.assertEqual(len(reordered["images"]), 2)
-        self.assertIn(second.split("?")[0], reordered["images"][0])
-        remaining = self.call("DELETE", f"{path}/images", {"url": second}, user=self.admin).json()
-        self.assertEqual(len(remaining["images"]), 1)
-        self.assertIn(first.split("?")[0], remaining["images"][0])
-        self.assertEqual(len(self.downloads), 2, "Reordenar o borrar no vuelve a descargar")
-
-    def test_upload_images(self):
-        token = self.token(self.admin)
-        response = self.url_open(f"/products/{self.product.id}/images",
-                                 files={"files": ("foto.png", PNG, "image/png")},
-                                 headers={"Authorization": f"Bearer {token}"})
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertIn(ODOO_IMAGE, response.json()["images"][0])
-        bad = self.url_open(f"/products/{self.product.id}/images",
-                            files={"files": ("x.txt", b"hola", "text/plain")},
-                            headers={"Authorization": f"Bearer {token}"})
-        self.assertEqual(bad.status_code, 400)
+        # El orden se cambia en Odoo arrastrando las fotos (campo sequence)
+        second.sequence = -1
+        images = self.call("GET", f"/products/{self.product.id}").json()["images"]
+        self.assertIn(f"{ODOO_IMAGE}{second.id}", images[0])
+        first.unlink()
+        self.assertEqual(len(self.call("GET", f"/products/{self.product.id}").json()["images"]), 1)
 
     def test_external_images_are_copied(self):
         image = self.env["kora.product.image"].create({
@@ -139,15 +104,6 @@ class TestCatalog(KoraApiCase):
         self.assertTrue(self.product.kora_has_external_images)
         self.product.action_kora_download_external_images()
         self.assertFalse(image.external_url)
-        self.assertIn(ODOO_IMAGE, self.product.kora_image_urls()[0])
-
-    def test_bulk_images(self):
-        entries = [{"productId": self.product.id, "urls": ["https://img/b1.jpg"]}, {"productId": 999999, "urls": ["x"]}]
-        preview = self.call("POST", "/api/admin/bulk-images/preview", entries, user=self.admin).json()
-        self.assertEqual(preview["productsNotFound"], 1)
-        result = self.call("POST", "/api/admin/bulk-images", entries, user=self.admin).json()
-        self.assertEqual(result["inserted"], 1)
-        self.assertFalse(result["ok"])
         self.assertIn(ODOO_IMAGE, self.product.kora_image_urls()[0])
 
     def test_reviews(self):

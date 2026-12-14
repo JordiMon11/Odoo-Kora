@@ -1,4 +1,4 @@
-from . import test_admin
+from . import test_backoffice
 from . import test_auth
 from . import test_catalog
 from . import test_shop

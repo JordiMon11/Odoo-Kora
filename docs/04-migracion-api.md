@@ -44,7 +44,7 @@ addons/kora_api/
 │   ├── orders.py            /orders/*, Stripe
 │   ├── wishlist.py          /wishlist/*
 │   ├── promotions.py        /api/promotions/*
-│   ├── admin.py             /api/admin/*, /api/contact
+│   ├── contact.py           /api/contact
 │   └── main.py              /api/v1/health, /api/v1/me
 ├── models/                  Campos añadidos a modelos de Odoo y modelos kora.*
 ├── tools/

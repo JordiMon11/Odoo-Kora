@@ -70,7 +70,7 @@ La web sigue siendo la cara visible para los clientes y Odoo es el "cerebro" y e
 
 ### 3.2 El módulo `kora_api`: la API de la tienda
 
-Es el módulo propio hecho para KORA. Reproduce **las 58 operaciones** que tenía Spring, con las mismas direcciones y el mismo formato, más algunas nuevas:
+Es el módulo propio hecho para KORA. Reproduce las operaciones de Spring que usa la tienda, con las mismas direcciones y el mismo formato, más algunas nuevas. Las de administración ya no están: esa parte se hace en Odoo.
 
 | Tema | Qué hace |
 |---|---|
@@ -81,7 +81,7 @@ Es el módulo propio hecho para KORA. Reproduce **las 58 operaciones** que tení
 | Pagos | Con el **módulo oficial de Stripe de Odoo**: cada compra crea un pedido `KOR-000012`, su factura y su cobro en la contabilidad |
 | Pedidos | Estados de envío y referencia `KOR-...`, visible en la web |
 | Reseñas, favoritos, promociones y contacto | Igual que en Spring. Las promociones se descuentan en el cobro de Stripe |
-| Administración | Panel de la web para administradores (productos, pedidos, usuarios, promociones, mensajes) |
+| Administración | **Toda en Odoo**: la web ya no tiene panel `/admin` (ver 3.3) |
 | Correos | Los 6 correos de Spring con su diseño y la **factura en PDF** adjunta |
 | Seguridad | Límite de intentos en el login, en el código y en la recuperación de contraseña; el código se anula tras 5 fallos |
 
@@ -92,7 +92,10 @@ Es el módulo propio hecho para KORA. Reproduce **las 58 operaciones** que tení
   - marca y género;
   - **Publicado en la web**;
   - **Destacado** (decide qué sale en la portada y en las colecciones).
-- **Pedidos, clientes y mensajes de contacto.**
+  - tallas en la pestaña **Atributos y variantes** y su stock en **Stock por talla**.
+- **Pedidos:** botones **Marcar enviado**, **Marcar en tránsito** y **Marcar entregado**; el cliente recibe un correo en cada cambio.
+- **Mensajes de contacto:** se responden con el botón **Enviar respuesta**, que manda el correo al cliente.
+- **Promociones, clientes (y su rol), reseñas, bolsas y favoritos.**
 - **Cobros:** pagos de Stripe, facturas y pagos sin completar.
 - **Configuración:** las claves de Stripe. En Ajustes > Kora: la web, el correo, Google y Facebook.
 
@@ -111,7 +114,7 @@ Más información en [12 - Migración de datos](../12-migracion-datos.md).
 
 ### 3.6 Pruebas
 
-64 pruebas automáticas cubren login, catálogo, bolsa, promociones, pagos, pedidos, facturas, fotos, Google, Facebook, administración y migración. Resultado: **64 de 64 correctas**. Se ejecutan con `./scripts/test.sh`.
+59 pruebas automáticas cubren login, catálogo, bolsa, promociones, pagos, pedidos, facturas, fotos, Google, Facebook, los botones de gestión de Odoo y la migración. Resultado: **59 de 59 correctas**. Se ejecutan con `./scripts/test.sh`.
 
 ---
 
@@ -133,6 +136,7 @@ Se revisó todo el código:
 | Correo, redes sociales, IVA y textos mezclados en el código | Todo en `src/config/` (`site.ts`, `collections.ts`, `catalog.ts`, `orders.ts`) o en el `.env` |
 | Páginas de colección copiadas cuatro veces | Un solo componente, `CollectionPage` |
 | Rutas de la API duplicadas y archivos sin uso | Borrados |
+| Panel `/admin` en la web que repetía lo que ya hace Odoo | **Quitado**: la gestión de la tienda se hace solo en Odoo |
 
 ### 4.3 Errores corregidos
 

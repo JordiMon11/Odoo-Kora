@@ -140,35 +140,3 @@ def wishlist_data(item):
         "image": main_image(template),
         "addedAt": iso(item.create_date),
     }
-
-
-def promotion_data(promo):
-    return {
-        "id": promo.id,
-        "code": promo.code,
-        "description": opt(promo.description),
-        "discountType": promo.discount_type,
-        "discountValue": promo.discount_value,
-        "minOrderAmount": promo.min_order_amount or None,
-        "maxUses": promo.max_uses or None,
-        "currentUses": promo.current_uses,
-        "startDate": iso(promo.start_date),
-        "endDate": iso(promo.end_date),
-        "active": promo.is_active,
-        "applicableCategory": opt(promo.applicable_category),
-        "valid": promo.is_valid,
-    }
-
-
-def report_data(report):
-    return {
-        "id": report.id,
-        "name": opt(report.name),
-        "email": report.email,
-        "subject": opt(report.subject),
-        "message": report.message,
-        "status": report.status,
-        "createdAt": iso(report.create_date),
-        "adminReply": opt(report.admin_reply),
-        "repliedAt": iso(report.replied_at),
-    }

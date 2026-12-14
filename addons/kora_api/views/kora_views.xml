@@ -102,11 +102,27 @@
         <field name="model">sale.order</field>
         <field name="inherit_id" ref="sale.view_order_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_kora_set_status" type="object" string="Marcar enviado" class="btn-primary"
+                        context="{'kora_status': 'SHIPPED'}" invisible="not kora_user_id or kora_status != 'PENDING'"
+                        help="El cliente recibe un correo avisando del cambio"/>
+                <button name="action_kora_set_status" type="object" string="Marcar en tránsito" class="btn-primary"
+                        context="{'kora_status': 'IN_TRANSIT'}" invisible="not kora_user_id or kora_status != 'SHIPPED'"
+                        help="El cliente recibe un correo avisando del cambio"/>
+                <button name="action_kora_set_status" type="object" string="Marcar entregado" class="btn-primary"
+                        context="{'kora_status': 'DELIVERED'}" invisible="not kora_user_id or kora_status != 'IN_TRANSIT'"
+                        help="El cliente recibe un correo avisando del cambio"/>
+                <button name="action_kora_set_status" type="object" string="Volver a pendiente"
+                        context="{'kora_status': 'PENDING'}" invisible="not kora_user_id or kora_status == 'PENDING'"
+                        confirm="¿Volver el pedido a «Pendiente»? El cliente recibirá un correo."/>
+            </xpath>
             <xpath expr="//notebook" position="inside">
                 <page string="Kora" name="kora" invisible="not kora_user_id">
                     <group>
                         <group>
-                            <field name="kora_status"/>
+                            <field name="kora_status" readonly="1" widget="badge"
+                                   decoration-warning="kora_status == 'PENDING'" decoration-info="kora_status in ('SHIPPED', 'IN_TRANSIT')"
+                                   decoration-success="kora_status == 'DELIVERED'"/>
                             <field name="kora_delivery_days"/>
                             <field name="kora_shipping_address"/>
                         </group>
@@ -371,15 +387,23 @@
         <field name="model">kora.contact.report</field>
         <field name="arch" type="xml">
             <form create="false">
+                <header>
+                    <button name="action_kora_send_reply" type="object" string="Enviar respuesta" class="btn-primary"
+                            invisible="status == 'CLOSED'"
+                            confirm="Se enviará al cliente por correo el texto de «Respuesta». ¿Continuar?"/>
+                    <button name="action_kora_mark_read" type="object" string="Marcar leído" invisible="status != 'PENDING'"/>
+                    <button name="action_kora_close" type="object" string="Cerrar" invisible="status == 'CLOSED'"/>
+                    <button name="action_kora_reopen" type="object" string="Reabrir" invisible="status != 'CLOSED'"/>
+                    <field name="status" widget="statusbar"/>
+                </header>
                 <sheet>
                     <group>
                         <group>
-                            <field name="name"/>
-                            <field name="email"/>
-                            <field name="subject"/>
+                            <field name="name" readonly="1"/>
+                            <field name="email" readonly="1"/>
+                            <field name="subject" readonly="1"/>
                         </group>
                         <group>
-                            <field name="status"/>
                             <field name="create_date" string="Recibido"/>
                             <field name="replied_at"/>
                         </group>
@@ -388,7 +412,8 @@
                         <field name="message" nolabel="1" colspan="2" readonly="1"/>
                     </group>
                     <group string="Respuesta">
-                        <field name="admin_reply" nolabel="1" colspan="2"/>
+                        <field name="admin_reply" nolabel="1" colspan="2" readonly="status == 'CLOSED'"
+                               placeholder="Escribe aquí la respuesta y pulsa «Enviar respuesta»"/>
                     </group>
                 </sheet>
             </form>

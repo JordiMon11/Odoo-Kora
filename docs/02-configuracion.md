@@ -41,7 +41,6 @@ La mayoría también se pueden cambiar sin tocar el `.env`, desde Odoo: **Ajuste
 | `KORA_MAIL_FROM` | `KORA <koramailhelp@gmail.com>` | Remitente de los correos. Ponlo entre comillas en `.env` por los signos `< >` |
 | `KORA_HELP_EMAIL` | `koramailhelp@gmail.com` | Correo de ayuda del pie de los correos y de la factura |
 | `KORA_RATE_LIMIT` | `1` | Límite de intentos en login, 2FA y recuperar contraseña. `0` lo desactiva |
-| `KORA_ADMIN_SETUP_SECRET` | vacío | Secreto de `/api/admin/promote`. Vacío: endpoint desactivado |
 | `KORA_OAUTH_SECRET` | vacío | Opcional. Si se define, `/auth/oauth-login` exige además la cabecera `X-Kora-OAuth-Secret` con este valor |
 | `GOOGLE_CLIENT_ID` | vacío | ID de cliente OAuth de Google (el mismo de la web). Odoo solo acepta tokens de Google emitidos para este cliente. Vacío: login con Google desactivado |
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | vacío | ID y clave secreta de la app de Facebook (los mismos de la web). Vacío: login con Facebook desactivado |

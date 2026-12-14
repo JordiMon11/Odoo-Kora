@@ -4,6 +4,7 @@ Stripe se simula en memoria sustituyendo payment.provider._send_api_request, que
 pasan todas las llamadas de Odoo a la API de Stripe.
 """
 
+from ast import literal_eval
 import hashlib
 import hmac
 import json
@@ -124,9 +125,10 @@ class TestStripePayment(KoraApiCase):
         self.assertEqual(payload["automatic_payment_methods[enabled]"], "true")
         self.assertFalse([key for key in payload if key.startswith("shipping[")])
 
-        # Un presupuesto sin pagar no aparece como pedido del cliente ni del panel
+        # Un presupuesto sin pagar no aparece como pedido del cliente ni en Kora › Pedidos de Odoo
         self.assertEqual(self.call("GET", "/orders", user=self.customer).json(), [])
-        self.assertNotIn(order.id, [o["id"] for o in self.call("GET", "/api/admin/orders", user=self.admin).json()])
+        action = self.env.ref("kora_api.action_kora_orders")
+        self.assertNotIn(order, self.env["sale.order"].search(literal_eval(action.domain)))
 
         # Al recargar la página de pago se reutiliza el mismo cobro
         again = self._checkout(bag_id).json()

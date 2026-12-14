@@ -108,7 +108,7 @@ def authenticated_user(required=True):
 def kora_route(routes, methods, auth=None):
     """Declara un endpoint de la API Kora.
 
-    auth: None (público), "optional", "user" o "admin".
+    auth: None (público), "optional" o "user".
     Si la función tiene un parámetro "user", recibe el usuario autenticado.
     """
 
@@ -122,8 +122,6 @@ def kora_route(routes, methods, auth=None):
             try:
                 if auth:
                     user = authenticated_user(required=auth != "optional")
-                    if auth == "admin" and not user.kora_is_admin():
-                        raise KoraApiError(403, "Acceso solo para administradores")
                     kwargs["user"] = user
                 return func(self, **{key: value for key, value in kwargs.items() if key in accepted})
             except KoraApiError as exc:
