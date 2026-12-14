@@ -16,7 +16,7 @@ Cómo está construida la API Kora dentro de Odoo y cómo ampliarla. El análisi
 | `User` | `res.users` (portal) + `res.partner` | `kora_username`, `kora_role`, `kora_photo_url`; dirección en `partner.street` |
 | `Product` | `product.template` | `list_price`, `description_sale`, categoría `categ_id`, `kora_brand`, `kora_gender`, `kora_published` |
 | `Size` / `ProductSize` | Atributo **Talla** + variantes `product.product` | El stock de cada talla en `kora_stock` |
-| Imágenes de producto | `kora.product.image` | Imagen guardada en Odoo (campo `image`), servida en `/web/image/kora.product.image/<id>/image` |
+| Imágenes de producto | `kora.product.image` | Imagen guardada en Odoo (campo `image`), servida en `/kora/fotos/<id>` (admite `?w=&h=` para pedirla más pequeña) |
 | `Bag` / `BagItem` | `kora.bag` / `kora.bag.line` | Reserva de stock y caducidad automática |
 | `Order` / `OrderItem` | `sale.order` / `sale.order.line` | Pedido de venta confirmado; `kora_status`, `kora_delivery_days`, `kora_shipping_address` |
 | `Wishlist` | `kora.wishlist` | |

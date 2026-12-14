@@ -97,6 +97,7 @@ Usuario:
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
 | GET | `/products?gender=&brand=&category=&featured=&sort=&limit=` | Público | Lista de productos publicados. Filtros opcionales: `gender` (MEN, WOMEN, KIDS, UNISEX), `brand`, `category` (nombre de la categoría de Odoo, sin distinguir mayúsculas), `featured=1` (solo los marcados como **Destacado**), `sort=newest` (más nuevos primero) y `limit` |
+| GET | `/kora/fotos/{id}?w=&h=` | Público | Foto de producto. `w` y `h` (opcionales): ancho y alto máximos; Odoo la reduce sin deformarla. Con `v` el navegador la guarda en caché un año |
 | GET | `/products/categories` | Público | Nombres de las categorías que tienen productos publicados, en orden alfabético |
 | GET | `/products/{id}` | Público | Detalle |
 | POST | `/products` | Admin | Crear |
@@ -115,7 +116,7 @@ Producto:
 {
   "id": 12, "name": "Zapatilla Nube", "description": "Ligera", "price": 79.95,
   "category": "Sneakers", "brand": "Kora", "gender": "UNISEX",
-  "images": ["http://localhost:8069/web/image/kora.product.image/45/image?unique=20261204133022"],
+  "images": ["http://localhost:8069/kora/fotos/45?v=20261204133022"],
   "sizes": [{ "sizeId": 3, "size": "40", "stock": 5 }]
 }
 ```

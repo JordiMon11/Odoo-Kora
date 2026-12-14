@@ -11,6 +11,19 @@ from .utils import KoraApiError, get_json_body, json_response, kora_route, to_fl
 PUBLISHED_DOMAIN = [("kora_published", "=", True), ("sale_ok", "=", True), ("type", "=", "consu")]
 
 
+# Tamaño máximo que se puede pedir para una foto (el mismo con el que se guardan)
+PHOTO_MAX_SIZE = 1920
+# Una foto con "v" no cambia nunca (si se cambia la foto, cambia "v"): el navegador la guarda un año
+PHOTO_CACHE_VERSIONED = 365 * 24 * 3600
+PHOTO_CACHE_DEFAULT = 24 * 3600
+
+
+def _photo_size(value):
+    """Ancho o alto pedido en la dirección de la foto (0 = tamaño original)."""
+    size = to_int(value) or 0
+    return min(max(size, 0), PHOTO_MAX_SIZE)
+
+
 def _templates():
     return request.env["product.template"].sudo()
 
@@ -47,6 +60,21 @@ def _apply_product_values(product, body):
 
 
 class KoraProductsController(http.Controller):
+
+    @http.route("/kora/fotos/<int:photo_id>", type="http", auth="public", methods=["GET"], save_session=False)
+    def product_photo(self, photo_id, w=None, h=None, v=None, **_kwargs):
+        """Foto de producto con dirección limpia: /kora/fotos/<id>?w=600&h=750.
+
+        Odoo la entrega ya reducida al tamaño pedido (w = ancho, h = alto) y sin cambiar su proporción.
+        """
+        photo = request.env["kora.product.image"].sudo().browse(photo_id).exists()
+        if not photo or not photo.image:
+            return request.not_found()
+        stream = request.env["ir.binary"]._get_image_stream_from(
+            photo, "image", width=_photo_size(w), height=_photo_size(h))
+        if v:
+            return stream.get_response(max_age=PHOTO_CACHE_VERSIONED, immutable=True)
+        return stream.get_response(max_age=PHOTO_CACHE_DEFAULT)
 
     @kora_route("/products", ["GET"])
     def list_products(self, gender=None, brand=None, category=None, featured=None, sort=None, limit=None):

@@ -107,7 +107,7 @@ class TestSpringImport(KoraApiCase):
         data = self.call("GET", f"/products/{product.id}").json()
         self.assertEqual(data["category"], "Camisetas")
         self.assertEqual(len(data["images"]), 2)
-        self.assertTrue(all("/web/image/kora.product.image/" in url for url in data["images"]))
+        self.assertTrue(all("/kora/fotos/" in url for url in data["images"]))
         self.assertEqual({s["size"]: s["stock"] for s in data["sizes"]}, {"S": 4, "M": 0})
 
         self.assertEqual(self.env["kora.review"].search([("product_tmpl_id", "=", product.id)]).comment, "Genial")

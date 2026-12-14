@@ -2,6 +2,16 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí.
 
+## [4.2.0] - 2026-12-14
+
+### Cambiado
+
+- Las fotos de producto tienen una dirección corta y propia: `/kora/fotos/<id>?w=600&h=750`, en vez de `/web/image/kora.product.image/<id>/image?unique=...`. Odoo las entrega reducidas al tamaño pedido y el navegador las guarda en caché. Las direcciones antiguas se siguen reconociendo.
+
+### Corregido
+
+- Las fotos de las tarjetas de producto, los carruseles y las colecciones no se veían con la web en Docker (repositorio Frontend_Kora: `images.unoptimized`).
+
 ## [4.1.0] - 2026-12-12
 
 ### Añadido

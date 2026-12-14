@@ -1,4 +1,8 @@
+import base64
+import io
 from unittest.mock import patch
+
+from PIL import Image
 
 from odoo.tests import tagged
 
@@ -6,7 +10,7 @@ from ..tools import images as image_tools
 from .common import KoraApiCase
 from .test_auth import PNG
 
-ODOO_IMAGE = "/web/image/kora.product.image/"
+ODOO_IMAGE = "/kora/fotos/"
 
 
 @tagged("post_install", "-at_install", "kora_api")
@@ -88,9 +92,25 @@ class TestCatalog(KoraApiCase):
         self.assertTrue(self.product.image_1920, "La primera foto es la imagen del producto en Odoo")
 
         # La foto se ve sin iniciar sesión
-        response = self.url_open(first[first.index("/web/image"):])
+        response = self.url_open(first[first.index(ODOO_IMAGE):])
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.headers["Content-Type"].startswith("image/"))
+        self.assertIn("immutable", response.headers.get("Cache-Control", ""), "Con ?v= el navegador la guarda")
+
+        # Se puede pedir a un tamaño concreto y Odoo la reduce sin deformarla
+        photo_path = first[first.index(ODOO_IMAGE):].split("?")[0]
+        photo_id = int(photo_path.rsplit("/", 1)[1])
+        big = io.BytesIO()
+        Image.new("RGB", (200, 100), "white").save(big, format="PNG")
+        self.env["kora.product.image"].browse(photo_id).image = base64.b64encode(big.getvalue())
+        small = self.url_open(f"{photo_path}?w=50")
+        self.assertEqual(small.status_code, 200)
+        self.assertEqual(Image.open(io.BytesIO(small.content)).size, (50, 25))
+        self.assertEqual(self.url_open(f"{ODOO_IMAGE}999999").status_code, 404)
+
+        # Las direcciones antiguas de Odoo también se reconocen al reordenar o borrar
+        legacy = f"http://localhost:8069/web/image/kora.product.image/{photo_id}/image?unique=1"
+        self.assertEqual(self.product._kora_find_image(legacy).id, photo_id)
 
         reordered = self.call("PUT", f"{path}/images/order", {"images": [second, first]}, user=self.admin).json()
         self.assertEqual(len(reordered["images"]), 2)

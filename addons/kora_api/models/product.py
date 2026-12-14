@@ -8,8 +8,9 @@ from odoo.exceptions import UserError
 from ..tools import images as image_tools
 
 _logger = logging.getLogger(__name__)
-# /web/image/kora.product.image/<id>/... → id de la foto
-IMAGE_URL_ID = re.compile(r"/web/image/kora\.product\.image/(\d+)/")
+# Id de la foto en su dirección: /kora/fotos/<id> (actual) o /web/image/kora.product.image/<id>/... (antigua)
+IMAGE_URL_ID = re.compile(r"(?:/kora/fotos/|/web/image/kora\.product\.image/)(\d+)\b")
+PHOTO_PATH = "/kora/fotos"
 
 GENDERS = [("MEN", "Hombre"), ("WOMEN", "Mujer"), ("KIDS", "Niños"), ("UNISEX", "Unisex")]
 
@@ -193,7 +194,8 @@ class KoraProductImage(models.Model):
         for record in self:
             if record.image and record.id:
                 unique = fields.Datetime.to_datetime(record.write_date).strftime("%Y%m%d%H%M%S") if record.write_date else ""
-                record.url = f"{base}/web/image/kora.product.image/{record.id}/image?unique={unique}"
+                # Dirección corta y propia de KORA. "v" cambia al cambiar la foto: el navegador no usa la antigua.
+                record.url = f"{base}{PHOTO_PATH}/{record.id}?v={unique}"
             else:
                 record.url = record.external_url or False
 
