@@ -276,6 +276,10 @@ Todos los correos comparten el mismo diseño: la marca KORA arriba, una tarjeta 
 
 ![Correo de cambio de estado del pedido](../img/correo-estado.png)
 
+**La factura en PDF** que se adjunta al correo de confirmación tiene el mismo estilo: la marca KORA, la franja lila, los datos del cliente y del pedido, los artículos, el IVA desglosado y el total. Si el pedido está cobrado, lleva la marca **Pagada**. Si en Odoo se rellenan el NIF y la dirección de la empresa (**Ajustes > Compañías**), salen en el apartado "Emitida por".
+
+![Factura en PDF](../img/factura.png)
+
 | Correo | Cuándo se envía |
 |---|---|
 | Código de verificación | Al iniciar sesión con email y contraseña |

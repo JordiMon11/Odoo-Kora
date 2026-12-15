@@ -2,6 +2,12 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí.
 
+## [4.5.0] - 2026-12-15
+
+### Cambiado
+
+- La factura PDF tiene el mismo estilo que los correos: marca KORA, franja lila, bloques «Facturado a», «Emitida por» (con el NIF y la dirección de la compañía si están en Odoo) y «Pedido», tabla de artículos limpia, IVA desglosado, total y sello **Pagada** cuando el pedido está cobrado.
+
 ## [4.4.0] - 2026-12-15
 
 ### Cambiado
