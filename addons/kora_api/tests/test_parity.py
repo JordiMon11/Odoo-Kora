@@ -1,6 +1,8 @@
 """Pruebas de las funciones que igualan Odoo con Spring: número KOR, factura, correos,
 2FA, límites, promociones y contraseñas BCrypt. El cobro con Stripe está en test_payment.py."""
 
+from datetime import date
+
 from odoo.tests import tagged
 
 from ..tools.legacy_password import bcrypt_matches
@@ -36,7 +38,8 @@ class TestParity(KoraApiCase):
 
         mail = self.env["mail.mail"].search([("subject", "=", f"Pedido confirmado {sale.name} — KORA")], limit=1)
         self.assertTrue(mail, "Debe enviarse el correo de confirmación con el asunto de Spring")
-        self.assertIn("Hola Ana, tu pedido", mail.body_html)
+        self.assertIn("Gracias por tu compra, Ana", mail.body_html)
+        self.assertIn("Calle 1", mail.body_html)
         self.assertIn("Subtotal (sin IVA)", mail.body_html)
         self.assertIn("82.64 €", mail.body_html)  # 100 / 1.21
         self.assertIn("koramailhelp@gmail.com", mail.body_html)
@@ -62,16 +65,18 @@ class TestParity(KoraApiCase):
         order = self.call("POST", f"/orders/from-bag/{bag_id}", {}, user=self.customer).json()
         sale = self.env["sale.order"].browse(order["id"])
         sale.with_context(kora_status="SHIPPED").action_kora_set_status()  # botón «Marcar enviado» en Odoo
-        mail = self.env["mail.mail"].search([("subject", "=", f"📦 Pedido {sale.name} — Enviado | KORA")], limit=1)
+        mail = self.env["mail.mail"].search([("subject", "=", f"Tu pedido {sale.name} ya ha salido — KORA")], limit=1)
         self.assertTrue(mail)
         self.assertIn("Progreso del pedido", mail.body_html)
-        self.assertIn("← Actual", mail.body_html)
+        self.assertIn("/kora_api/static/img/mail/package.png", mail.body_html, "Icono del estado, sin emojis")
+        self.assertIn("step-current.png", mail.body_html)
 
     def test_two_factor_email_matches_spring(self):
         self.call("POST", "/auth/2fa/send", {"email": self.customer.login})
         mail = self.env["mail.mail"].search([("subject", "=", "Tu código de verificación — KORA")], limit=1)
         self.assertIn("Verificación en dos pasos", mail.body_html)
-        self.assertIn("© 2025 KORA", mail.body_html)
+        self.assertIn(f"© {date.today().year} KORA", mail.body_html)
+        self.assertIn("koramailhelp@gmail.com", mail.body_html)
 
     # ── seguridad ───────────────────────────────────────────────────────────
 

@@ -82,7 +82,7 @@ Es el módulo propio hecho para KORA. Reproduce las operaciones de Spring que us
 | Pedidos | Estados de envío y referencia `KOR-...`, visible en la web |
 | Reseñas, favoritos, promociones y contacto | Igual que en Spring. Las promociones se descuentan en el cobro de Stripe |
 | Administración | **Toda en Odoo**: la web ya no tiene panel `/admin` (ver 3.3) |
-| Correos | Los 6 correos de Spring con su diseño y la **factura en PDF** adjunta |
+| Correos | 6 correos con un **diseño profesional** propio, iconos (sin emojis) y la **factura en PDF** adjunta |
 | Seguridad | Límite de intentos en el login, en el código y en la recuperación de contraseña; el código se anula tras 5 fallos |
 
 ### 3.3 Lo que se gestiona desde Odoo (menú Kora)

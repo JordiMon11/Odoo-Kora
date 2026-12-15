@@ -109,7 +109,7 @@ En palabras:
 | Pagos | Integración con el **módulo oficial de Stripe de Odoo**, con comprobación del importe |
 | Fotos | Todas las fotos (productos y perfiles) **se guardan en Odoo**. Ya no se usa Cloudinary ni otras webs |
 | Login social | Google y Facebook funcionan y **Odoo comprueba** que el login es auténtico |
-| Correos | Los 6 correos de Spring con el mismo diseño, y la factura en PDF adjunta |
+| Correos | Los 6 correos de la tienda con un diseño profesional común, y la factura en PDF adjunta |
 | Números de pedido | Formato `KOR-000012`, igual en la web, los correos, la factura y Odoo |
 | Promociones | Códigos de descuento aplicados al cobro real |
 | Seguridad | Límite de intentos, código de verificación por email (2FA), contraseñas antiguas de Spring válidas |
@@ -266,7 +266,15 @@ Para que funcione hay que dar de alta la tienda en Google y en Facebook y poner 
 
 ## 8. Correos que envía la tienda
 
-Los correos tienen el mismo diseño que con Spring. El remitente y el correo de ayuda se configuran en **Ajustes > Kora**.
+Todos los correos comparten el mismo diseño: la marca KORA arriba, una tarjeta blanca con un icono que indica de qué trata el correo, el contenido, y un pie con el correo de ayuda y el enlace a la tienda. Se leen bien en el ordenador y en el móvil.
+
+- **Iconos en vez de emojis.** Los iconos son imágenes que viajan **dentro del propio correo**, así que se ven en Gmail, Outlook o el móvil sin pulsar "mostrar imágenes" y aunque Odoo no esté publicado en Internet.
+- **Versión de texto.** Cada correo lleva también una versión en texto plano, para los programas de correo que no muestran HTML.
+- El remitente y el correo de ayuda se configuran en **Ajustes > Kora**. Los textos se pueden cambiar en Odoo: **Ajustes > Técnico > Plantillas de correo** (las que empiezan por "Kora:").
+
+![Correo de pedido confirmado](../img/correo-pedido.png)
+
+![Correo de cambio de estado del pedido](../img/correo-estado.png)
 
 | Correo | Cuándo se envía |
 |---|---|

@@ -2,6 +2,16 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí.
 
+## [4.4.0] - 2026-12-15
+
+### Cambiado
+
+- Nuevo diseño de los 6 correos de la tienda (código de verificación, restablecer contraseña, contraseña actualizada, pedido confirmado, estado del pedido y respuesta a un mensaje): un diseño común (`kora_api.mail_layout`), adaptado al móvil, con botón principal, resumen del pedido en filas y progreso del envío por pasos.
+- Los emojis se sustituyen por iconos (`static/img/mail`). Viajan dentro del correo como imágenes incrustadas (CID), así se ven en cualquier programa de correo aunque Odoo no sea accesible desde Internet.
+- Cada correo lleva una versión de texto limpia (sin estilos ni iconos).
+- Asuntos nuevos: «Restablece tu contraseña — KORA», «Tu contraseña se ha actualizado — KORA» y, al cambiar el estado, «Tu pedido KOR-000012 ya ha salido — KORA».
+- La respuesta a un mensaje de contacto se puede contestar directamente: llega al correo de ayuda.
+
 ## [4.3.0] - 2026-12-14
 
 ### Cambiado

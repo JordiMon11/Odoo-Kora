@@ -8,15 +8,29 @@ ORDER_STATES = [
     ("DELIVERED", "Entregado"),
 ]
 
-# Textos, iconos y colores del correo de cambio de estado (EmailService.java de Spring)
-STATUS_ICONS = {"PENDING": "⏳", "SHIPPED": "📦", "IN_TRANSIT": "🚚", "DELIVERED": "✅"}
-STATUS_COLORS = {"PENDING": "#f59e0b", "SHIPPED": "#3b82f6", "IN_TRANSIT": "#8b5cf6", "DELIVERED": "#10b981"}
-STATUS_MESSAGES = {
-    "PENDING": "Tu pedido ha sido registrado y está siendo preparado por nuestro equipo.",
-    "SHIPPED": "Tu pedido ha salido de nuestro almacén y está en manos del transportista.",
-    "IN_TRANSIT": "Tu pedido está en camino. El transportista lo entregará en los próximos días.",
-    "DELIVERED": "Tu pedido ha sido entregado. ¡Esperamos que lo disfrutes!",
+# Correo de cambio de estado: icono (static/img/mail), asunto, título, texto y color de cada estado
+STATUS_ICONS = {"PENDING": "clock", "SHIPPED": "package", "IN_TRANSIT": "truck", "DELIVERED": "delivered"}
+STATUS_COLORS = {"PENDING": "#B7791F", "SHIPPED": "#2B6CB0", "IN_TRANSIT": "#6B46C1", "DELIVERED": "#2F855A"}
+STATUS_SUBJECTS = {
+    "PENDING": "Tu pedido {name} se está preparando",
+    "SHIPPED": "Tu pedido {name} ya ha salido",
+    "IN_TRANSIT": "Tu pedido {name} está en camino",
+    "DELIVERED": "Tu pedido {name} se ha entregado",
 }
+STATUS_TITLES = {
+    "PENDING": "Estamos preparando tu pedido",
+    "SHIPPED": "Tu pedido ya ha salido",
+    "IN_TRANSIT": "Tu pedido está en camino",
+    "DELIVERED": "Tu pedido se ha entregado",
+}
+STATUS_MESSAGES = {
+    "PENDING": "Hemos registrado tu pedido y nuestro equipo lo está preparando con cuidado.",
+    "SHIPPED": "Tu pedido ha salido de nuestro almacén y ya está en manos del transportista.",
+    "IN_TRANSIT": "El transportista lo tiene en ruta y lo entregará en los próximos días.",
+    "DELIVERED": "Tu pedido ha llegado a su destino. Esperamos que lo disfrutes.",
+}
+# Pasos que ve el cliente (los mismos textos que en la web)
+STATUS_STEPS = {"PENDING": "Realizado", "SHIPPED": "Enviado", "IN_TRANSIT": "En camino", "DELIVERED": "Entregado"}
 MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
           "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 VAT_RATE = 0.21
@@ -293,10 +307,13 @@ class SaleOrder(models.Model):
             "label": dict(ORDER_STATES)[status],
             "icon": STATUS_ICONS[status],
             "color": STATUS_COLORS[status],
+            "subject": STATUS_SUBJECTS[status].format(name=self.name),
+            "title": STATUS_TITLES[status],
             "message": STATUS_MESSAGES[status],
             "timeline": [
-                {"label": label, "done": index <= current, "current": index == current}
-                for index, (_code, label) in enumerate(ORDER_STATES)
+                {"label": STATUS_STEPS[code], "current": index == current,
+                 "done": index < current or (index == current and status == "DELIVERED")}
+                for index, code in enumerate(states)
             ],
         }
 

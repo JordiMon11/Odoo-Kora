@@ -28,7 +28,7 @@ class TestBackoffice(KoraApiCase):
         self.assertEqual(order.kora_status, "PENDING")
         order.with_context(kora_status="SHIPPED").action_kora_set_status()
         self.assertEqual(order.kora_status, "SHIPPED")
-        mail = self.env["mail.mail"].search([("subject", "=", f"📦 Pedido {order.name} — Enviado | KORA")], limit=1)
+        mail = self.env["mail.mail"].search([("subject", "=", f"Tu pedido {order.name} ya ha salido — KORA")], limit=1)
         self.assertTrue(mail, "El cliente recibe un correo al cambiar el estado")
         self.assertEqual(self.call("GET", f"/orders/{order.id}", user=self.customer).json()["status"], "SHIPPED")
         with self.assertRaises(Exception):
@@ -58,3 +58,19 @@ class TestBackoffice(KoraApiCase):
         """El rol de administrador (para borrar reseñas en la web) se asigna en Odoo."""
         self.customer.kora_role = "admin"
         self.assertEqual(self.call("GET", "/users/me", user=self.customer).json()["role"], "ADMIN")
+
+    def test_mail_icons_travel_inside_the_email(self):
+        """Los iconos de los correos van incrustados (CID): se ven aunque Odoo no sea público."""
+        body = ('<p>Hola</p><img src="http://localhost:8069/kora_api/static/img/mail/shield.png">'
+                '<img src="http://localhost:8069/kora_api/static/img/mail/shield.png">')
+        msg = self.env["ir.mail_server"]._build_email__(
+            "kora@x.test", ["ana@x.test"], "Prueba", body, subtype="html")
+        html = msg.get_body(("html",)).get_content()
+        self.assertIn('src="cid:kora-shield"', html)
+        self.assertNotIn("static/img/mail", html)
+        images = [part for part in msg.walk() if part.get_content_type() == "image/png"]
+        self.assertEqual(len(images), 1, "Cada icono se adjunta una sola vez")
+        self.assertEqual(images[0]["Content-ID"], "<kora-shield>")
+        plain = msg.get_body(("plain",)).get_content()
+        self.assertIn("Hola", plain)
+        self.assertNotIn("shield", plain, "La versión de texto no lleva los iconos")

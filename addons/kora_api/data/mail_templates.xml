@@ -1,13 +1,97 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Correos de la tienda. El HTML, los asuntos y los textos son los de Spring
-    (EmailService.java y TwoFactorService.java) para que el cliente reciba lo mismo.
+    Correos de la tienda KORA.
+
+    Todos usan el mismo diseño (kora_api.mail_layout): marca, tarjeta blanca con icono,
+    contenido y pie con el correo de ayuda. Los iconos están en static/img/mail y viajan
+    dentro del correo (ver models/kora_mail.py), así se ven en cualquier cliente de correo.
     noupdate="0": se actualizan al actualizar el módulo.
 -->
 <odoo>
     <data noupdate="0">
 
-        <!-- TwoFactorService.sendEmail -->
+        <!-- Diseño común. Variables: kora_icon, kora_eyebrow, kora_title, kora_preheader. -->
+        <template id="mail_layout" name="Kora: diseño de los correos">
+<t t-set="k" t-value="env['kora.mail.layout'].kora_mail_context()"/>
+<style>
+  @media only screen and (max-width: 480px) {
+    .kora-pad { padding-left: 24px !important; padding-right: 24px !important; }
+    .kora-title { font-size: 22px !important; line-height: 29px !important; }
+  }
+</style>
+<div style="margin:0;padding:0;background-color:#F4F1F6;">
+  <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;color:#F4F1F6;" t-out="kora_preheader or ''"/>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F4F1F6;">
+    <tr>
+      <td align="center" style="padding:40px 16px 48px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
+          <tr>
+            <td align="center" style="padding:0 0 28px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+              <a t-att-href="k['shop_url'] or None" style="text-decoration:none;color:#111111;">
+                <span style="font-size:26px;line-height:30px;font-weight:700;letter-spacing:10px;color:#111111;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">KORA</span>
+              </a>
+              <div style="margin-top:6px;font-size:10px;line-height:14px;letter-spacing:3px;text-transform:uppercase;color:#8E8696;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Fashion Store</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#FFFFFF;border:1px solid #EAE4EF;border-radius:16px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="height:5px;line-height:5px;font-size:0;background-color:#CDB4DB;border-radius:16px 16px 0 0;">&#160;</td>
+                </tr>
+                <tr t-if="kora_icon">
+                  <td class="kora-pad" align="center" style="padding:44px 48px 0;">
+                    <img t-attf-src="/kora_api/static/img/mail/{{ kora_icon }}.png" width="64" height="64" alt="" style="display:block;width:64px;height:64px;border:0;outline:none;"/>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="kora-pad" align="center" style="padding:22px 48px 0;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+                    <div t-if="kora_eyebrow" style="font-size:11px;line-height:16px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#8A6FA3;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;" t-out="kora_eyebrow"/>
+                    <h1 class="kora-title" style="margin:10px 0 0;font-size:26px;line-height:34px;font-weight:700;letter-spacing:-0.3px;color:#111111;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;" t-out="kora_title"/>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="kora-pad" style="padding:20px 48px 48px;font-size:15px;line-height:24px;color:#4A4550;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+                    <t t-out="0"/>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:28px 24px 0;font-size:13px;line-height:21px;color:#8E8696;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+              ¿Necesitas ayuda? Escríbenos a
+              <a t-attf-href="mailto:{{ k['help_email'] }}" style="color:#5B3F72;text-decoration:underline;" t-out="k['help_email']"/>
+              <t t-if="k['shop_url']">
+                <br/><a t-att-href="k['shop_url']" style="color:#5B3F72;text-decoration:underline;">Ir a la tienda</a>
+              </t>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:18px 24px 0;font-size:11px;line-height:18px;color:#B3ACB9;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+              © <t t-out="k['year']"/> KORA. Todos los derechos reservados.<br/>
+              Recibes este correo por tu actividad en la tienda KORA.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</div>
+        </template>
+
+        <!-- Botón principal. Variables: kora_href, kora_label. -->
+        <template id="mail_button" name="Kora: botón de los correos">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:32px auto 0;">
+  <tr>
+    <td align="center" bgcolor="#111111" style="background-color:#111111;border-radius:10px;">
+      <a t-att-href="kora_href" style="display:inline-block;padding:16px 36px;font-size:14px;line-height:18px;font-weight:600;letter-spacing:0.4px;color:#FFFFFF;text-decoration:none;border-radius:10px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;" t-out="kora_label"/>
+    </td>
+  </tr>
+</table>
+        </template>
+
+        <!-- Código de verificación (inicio de sesión en dos pasos) -->
         <record id="mail_template_two_factor" model="mail.template">
             <field name="name">Kora: código de verificación</field>
             <field name="model_id" ref="model_kora_two_factor_code"/>
@@ -17,123 +101,115 @@
             <field name="use_default_to" eval="False"/>
             <field name="auto_delete" eval="True"/>
             <field name="body_html" type="html">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:40px 0;">
-  <tr>
-    <td align="center">
-      <table width="520" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #e8e8e8;border-radius:16px;overflow:hidden;">
-        <tr>
-          <td style="background:#CDB4DB;padding:28px 40px;">
-            <p style="margin:0;font-size:28px;font-weight:800;letter-spacing:0.12em;color:#ffffff;text-transform:uppercase;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">KORA</p>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:48px 40px 32px;">
-            <p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#aaaaaa;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
-              Verificación en dos pasos
-            </p>
-            <h1 style="margin:0 0 24px;font-size:24px;font-weight:800;color:#111111;line-height:1.2;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
-              Tu código de acceso
-            </h1>
-            <p style="margin:0 0 24px;font-size:14px;color:#666666;line-height:1.6;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
-              Usa este código para completar tu inicio de sesión en KORA.
-            </p>
-            <div style="background:#f9f5fc;border-radius:12px;padding:28px;text-align:center;border:2px dashed #CDB4DB;margin-bottom:24px;">
-              <p style="margin:0;font-size:42px;font-weight:800;letter-spacing:0.3em;color:#CDB4DB;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;"><t t-out="object.code"/></p>
-            </div>
-            <p style="margin:0;font-size:12px;color:#aaaaaa;line-height:1.5;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
-              Este código expira en <strong>10 minutos</strong>.<br/>
-              Si no has intentado iniciar sesión, ignora este correo.
-            </p>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:24px 40px;border-top:1px solid #f0f0f0;text-align:center;">
-            <p style="margin:0;font-size:11px;color:#cccccc;letter-spacing:0.05em;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
-              © 2025 KORA. Todos los derechos reservados.
-            </p>
-          </td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-</table>
+<div>
+<t t-set="kora_icon" t-value="'shield'"/>
+<t t-set="kora_eyebrow" t-value="'Verificación en dos pasos'"/>
+<t t-set="kora_title" t-value="'Tu código de acceso'"/>
+<t t-set="kora_preheader" t-value="'Usa este código para terminar de iniciar sesión. Caduca en 10 minutos.'"/>
+<t t-call="kora_api.mail_layout">
+  <p style="margin:0;text-align:center;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Introduce este código en la web para terminar de iniciar sesión en tu cuenta.</p>
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:28px auto 0;">
+    <tr>
+      <td align="center" style="padding:22px 40px;background-color:#F8F4FB;border:1px solid #E6DAEF;border-radius:12px;">
+        <span style="font-size:36px;line-height:44px;font-weight:700;letter-spacing:12px;color:#111111;font-family:'SFMono-Regular',Menlo,Consolas,'Courier New',monospace;" t-out="object.code"/>
+      </td>
+    </tr>
+  </table>
+  <p style="margin:16px 0 0;text-align:center;font-size:13px;line-height:20px;color:#8E8696;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">El código caduca en <strong style="color:#4A4550;">10 minutos</strong>.</p>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:32px;">
+    <tr>
+      <td style="padding:16px 20px;background-color:#FAFAFB;border:1px solid #EEEAF1;border-radius:10px;font-size:13px;line-height:20px;color:#6B6570;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+        <strong style="color:#111111;">¿No has sido tú?</strong> Ignora este correo: sin el código nadie puede entrar en tu cuenta.
+        KORA nunca te pedirá este código por teléfono ni por correo.
+      </td>
+    </tr>
+  </table>
+</t>
+</div>
             </field>
         </record>
 
-        <!-- EmailService.sendPasswordResetEmail -->
+        <!-- Restablecer contraseña -->
         <record id="mail_template_password_reset" model="mail.template">
             <field name="name">Kora: restablecer contraseña</field>
             <field name="model_id" ref="model_kora_password_reset_token"/>
-            <field name="subject">Restablecer contrasena — KORA</field>
+            <field name="subject">Restablece tu contraseña — KORA</field>
             <field name="email_from">{{ object.env['ir.config_parameter'].sudo().get_param('kora.mail_from') }}</field>
             <field name="partner_to">{{ object.user_id.partner_id.id }}</field>
             <field name="use_default_to" eval="False"/>
             <field name="auto_delete" eval="True"/>
             <field name="body_html" type="html">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:40px 0;">
-  <tr><td align="center">
-    <table width="520" cellpadding="0" cellspacing="0" style="background:#fff;border:1px solid #e8e8e8;border-radius:16px;overflow:hidden;">
-      <tr><td style="background:linear-gradient(135deg,#9c5fb5,#CDB4DB);padding:28px 40px;">
-        <p style="margin:0;font-size:28px;font-weight:800;letter-spacing:0.12em;color:#fff;text-transform:uppercase;">KORA</p>
-      </td></tr>
-      <tr><td style="padding:48px 40px 32px;">
-        <p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#CDB4DB;">Seguridad de cuenta</p>
-        <h1 style="margin:0 0 24px;font-size:24px;font-weight:800;color:#111;">Restablecer contrasena</h1>
-        <p style="margin:0 0 32px;font-size:14px;color:#666;line-height:1.6;">
-          Hemos recibido una solicitud para restablecer la contrasena de tu cuenta.
-        </p>
-        <table cellpadding="0" cellspacing="0" width="100%"><tr><td align="center">
-          <a t-att-href="object.kora_reset_link()" style="display:inline-block;background:linear-gradient(135deg,#9c5fb5,#CDB4DB);color:#fff;text-decoration:none;font-size:12px;font-weight:800;letter-spacing:0.15em;text-transform:uppercase;padding:16px 48px;border-radius:10px;">
-            Cambiar contrasena
-          </a>
-        </td></tr></table>
-        <p style="margin:32px 0 0;font-size:12px;color:#aaa;line-height:1.5;">
-          Este enlace expira en <strong>30 minutos</strong>. Si no has solicitado este cambio, ignora este correo.
-        </p>
-      </td></tr>
-      <tr><td style="padding:24px 40px;border-top:1px solid #f0f0f0;text-align:center;">
-        <p style="margin:0;font-size:11px;color:#ccc;">KORA Fashion Store</p>
-      </td></tr>
-    </table>
-  </td></tr>
-</table>
+<div>
+<t t-set="kora_icon" t-value="'key'"/>
+<t t-set="kora_eyebrow" t-value="'Seguridad de la cuenta'"/>
+<t t-set="kora_title" t-value="'Restablece tu contraseña'"/>
+<t t-set="kora_preheader" t-value="'Crea una contraseña nueva para tu cuenta KORA. El enlace caduca en 30 minutos.'"/>
+<t t-set="kora_link" t-value="object.kora_reset_link()"/>
+<t t-call="kora_api.mail_layout">
+  <p style="margin:0;text-align:center;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+    Hola <strong style="color:#111111;" t-out="object.user_id.kora_display_name()"/>, hemos recibido una solicitud para
+    restablecer la contraseña de tu cuenta. Pulsa el botón para crear una nueva.
+  </p>
+  <t t-call="kora_api.mail_button">
+    <t t-set="kora_href" t-value="kora_link"/>
+    <t t-set="kora_label" t-value="'Crear nueva contraseña'"/>
+  </t>
+  <p style="margin:16px 0 0;text-align:center;font-size:13px;line-height:20px;color:#8E8696;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+    El enlace caduca en <strong style="color:#4A4550;">30 minutos</strong> y solo se puede usar una vez.
+  </p>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:32px;">
+    <tr>
+      <td style="padding:16px 20px;background-color:#FAFAFB;border:1px solid #EEEAF1;border-radius:10px;font-size:13px;line-height:20px;color:#6B6570;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+        <strong style="color:#111111;">¿No lo has pedido tú?</strong> Ignora este correo: tu contraseña no cambiará.
+        <div style="margin-top:10px;">Si el botón no funciona, copia esta dirección en tu navegador:</div>
+        <a t-att-href="kora_link" style="color:#5B3F72;word-break:break-all;" t-out="kora_link"/>
+      </td>
+    </tr>
+  </table>
+</t>
+</div>
             </field>
         </record>
 
-        <!-- EmailService.sendPasswordChangedConfirmationEmail -->
+        <!-- Contraseña cambiada -->
         <record id="mail_template_password_changed" model="mail.template">
             <field name="name">Kora: contraseña actualizada</field>
             <field name="model_id" ref="base.model_res_users"/>
-            <field name="subject">Contrasena actualizada — KORA</field>
+            <field name="subject">Tu contraseña se ha actualizado — KORA</field>
             <field name="email_from">{{ object.env['ir.config_parameter'].sudo().get_param('kora.mail_from') }}</field>
             <field name="partner_to">{{ object.partner_id.id }}</field>
             <field name="use_default_to" eval="False"/>
             <field name="auto_delete" eval="True"/>
             <field name="body_html" type="html">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:40px 0;">
-  <tr><td align="center">
-    <table width="520" cellpadding="0" cellspacing="0" style="background:#fff;border:1px solid #e8e8e8;border-radius:16px;overflow:hidden;">
-      <tr><td style="background:linear-gradient(135deg,#9c5fb5,#CDB4DB);padding:32px 40px;text-align:center;">
-        <p style="margin:0;font-size:28px;font-weight:800;letter-spacing:0.12em;color:#fff;text-transform:uppercase;">KORA</p>
-      </td></tr>
-      <tr><td style="padding:48px 40px 32px;">
-        <p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#CDB4DB;">Seguridad de cuenta</p>
-        <h1 style="margin:0 0 24px;font-size:24px;font-weight:800;color:#111;">Contrasena actualizada</h1>
-        <p style="margin:0;font-size:14px;color:#666;line-height:1.6;">
-          Hola <strong t-out="object.kora_display_name()"/>, tu contrasena ha sido cambiada correctamente.<br/>
-          Si no has realizado este cambio, contacta con nosotros de inmediato.
-        </p>
-      </td></tr>
-      <tr><td style="padding:24px 40px;border-top:1px solid #f0f0f0;text-align:center;">
-        <p style="margin:0;font-size:11px;color:#ccc;">KORA Fashion Store</p>
-      </td></tr>
-    </table>
-  </td></tr>
-</table>
+<div>
+<t t-set="kora_icon" t-value="'lock'"/>
+<t t-set="kora_eyebrow" t-value="'Seguridad de la cuenta'"/>
+<t t-set="kora_title" t-value="'Contraseña actualizada'"/>
+<t t-set="kora_preheader" t-value="'La contraseña de tu cuenta KORA se ha cambiado correctamente.'"/>
+<t t-set="k" t-value="env['kora.mail.layout'].kora_mail_context()"/>
+<t t-call="kora_api.mail_layout">
+  <p style="margin:0;text-align:center;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+    Hola <strong style="color:#111111;" t-out="object.kora_display_name()"/>, te confirmamos que la contraseña
+    de tu cuenta se ha cambiado correctamente. No tienes que hacer nada más.
+  </p>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:32px;">
+    <tr>
+      <td style="padding:18px 20px;background-color:#FDF8EC;border:1px solid #F1E2BC;border-radius:10px;font-size:13px;line-height:20px;color:#6B5A2E;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+        <strong style="color:#4A3B12;">¿No has sido tú?</strong> Restablece tu contraseña ahora mismo y escríbenos a
+        <a t-attf-href="mailto:{{ k['help_email'] }}" style="color:#4A3B12;" t-out="k['help_email']"/> para que revisemos tu cuenta.
+      </td>
+    </tr>
+  </table>
+  <t t-if="k['shop_url']" t-call="kora_api.mail_button">
+    <t t-set="kora_href" t-value="k['shop_url'] + '/forgot-password'"/>
+    <t t-set="kora_label" t-value="'Restablecer contraseña'"/>
+  </t>
+</t>
+</div>
             </field>
         </record>
 
-        <!-- EmailService.sendOrderConfirmationEmail (con la factura PDF adjunta) -->
+        <!-- Pedido confirmado (con la factura PDF adjunta) -->
         <record id="mail_template_order_confirmation" model="mail.template">
             <field name="name">Kora: pedido confirmado</field>
             <field name="model_id" ref="sale.model_sale_order"/>
@@ -144,238 +220,193 @@
             <field name="auto_delete" eval="True"/>
             <field name="report_template_ids" eval="[(6, 0, [ref('kora_api.action_report_kora_invoice')])]"/>
             <field name="body_html" type="html">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:40px 0;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
-  <tr><td align="center">
-    <table width="580" cellpadding="0" cellspacing="0" style="background:#fff;border:1px solid #e8e8e8;border-radius:16px;overflow:hidden;">
-      <tr>
-        <td style="background:linear-gradient(135deg,#9c5fb5,#CDB4DB);padding:32px 40px;">
-          <table cellpadding="0" cellspacing="0" width="100%">
-            <tr>
-              <td>
-                <p style="margin:0;font-size:32px;font-weight:900;letter-spacing:0.15em;color:#fff;text-transform:uppercase;">KORA</p>
-                <p style="margin:4px 0 0;font-size:10px;color:rgba(255,255,255,0.7);letter-spacing:0.2em;text-transform:uppercase;">Fashion Store</p>
-              </td>
-              <td align="right">
-                <span style="display:inline-block;background:rgba(255,255,255,0.2);color:#fff;font-size:10px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;padding:6px 14px;border-radius:20px;border:1px solid rgba(255,255,255,0.4);">
-                  Pedido confirmado
-                </span>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:40px 40px 24px;">
-          <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#CDB4DB;">Gracias por tu compra</p>
-          <h1 style="margin:0 0 20px;font-size:26px;font-weight:800;color:#111;line-height:1.2;">
-            Hola <t t-out="object.kora_customer_name()"/>, tu pedido<br/>esta en camino
-          </h1>
-          <p style="margin:0;font-size:14px;color:#666;line-height:1.7;">
-            Hemos recibido tu pedido correctamente. Adjuntamos la factura en PDF a este correo.
-          </p>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:0 40px 24px;">
-          <table cellpadding="0" cellspacing="0" width="100%">
-            <tr>
-              <td width="50%" style="padding-right:8px;">
-                <div style="background:#f0eaf5;border:1px solid #e0d0eb;border-radius:10px;padding:16px 18px;">
-                  <p style="margin:0 0 6px;font-size:9px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#9c5fb5;">Numero de pedido</p>
-                  <p style="margin:0;font-size:20px;font-weight:900;color:#124880;"><t t-out="object.name"/></p>
-                  <p style="margin:4px 0 0;font-size:12px;color:#999;"><t t-out="object.kora_date_text()"/></p>
-                </div>
-              </td>
-              <td width="50%" style="padding-left:8px;">
-                <div style="background:#f0eaf5;border:1px solid #e0d0eb;border-radius:10px;padding:16px 18px;">
-                  <p style="margin:0 0 6px;font-size:9px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#9c5fb5;">Entrega estimada</p>
-                  <p style="margin:0;font-size:16px;font-weight:700;color:#124880;"><t t-out="object.kora_delivery_days or 7"/> dias habiles</p>
-                  <p style="margin:4px 0 0;font-size:12px;color:#999;">Estado: Realizado</p>
-                </div>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:0 40px 24px;">
-          <p style="margin:0 0 12px;font-size:9px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#9c5fb5;">Articulos del pedido</p>
-          <table cellpadding="0" cellspacing="0" width="100%">
-            <thead>
-              <tr style="background:linear-gradient(135deg,#9c5fb5,#CDB4DB);">
-                <th style="padding:10px;text-align:left;font-size:9px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;color:#fff;">Producto</th>
-                <th style="padding:10px;text-align:center;font-size:9px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;color:#fff;">Talla</th>
-                <th style="padding:10px;text-align:center;font-size:9px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;color:#fff;">Cant.</th>
-                <th style="padding:10px;text-align:right;font-size:9px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;color:#fff;">Precio</th>
-                <th style="padding:10px;text-align:right;font-size:9px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;color:#fff;">Subtotal</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr t-foreach="object.kora_product_lines()" t-as="line">
-                <td style="padding:12px 10px;border-bottom:1px solid #f0f0f0;font-size:13px;color:#333;"><t t-out="line.product_id.product_tmpl_id.name or 'Producto'"/></td>
-                <td style="padding:12px 10px;border-bottom:1px solid #f0f0f0;font-size:13px;color:#888;text-align:center;"><t t-out="line.product_id.kora_size_value_id.name or '—'"/></td>
-                <td style="padding:12px 10px;border-bottom:1px solid #f0f0f0;font-size:13px;color:#888;text-align:center;"><t t-out="int(line.product_uom_qty)"/></td>
-                <td style="padding:12px 10px;border-bottom:1px solid #f0f0f0;font-size:13px;color:#888;text-align:right;"><t t-out="object.kora_money(line.price_unit)"/></td>
-                <td style="padding:12px 10px;border-bottom:1px solid #f0f0f0;font-size:14px;font-weight:700;color:#9c5fb5;text-align:right;"><t t-out="object.kora_money(line.price_unit * line.product_uom_qty)"/></td>
-              </tr>
-            </tbody>
-          </table>
-          <t t-set="kora_vat" t-value="object.kora_vat_breakdown()"/>
-          <table cellpadding="0" cellspacing="0" style="width:260px;margin-left:auto;margin-top:16px;">
-            <tr t-if="object.kora_discount">
-              <td style="font-size:12px;color:#888;padding:4px 0;">Descuento (<t t-out="object.kora_promotion_id.code"/>)</td>
-              <td style="font-size:12px;color:#888;text-align:right;padding:4px 0;">−<t t-out="object.kora_money(object.kora_discount)"/></td>
-            </tr>
-            <tr>
-              <td style="font-size:12px;color:#888;padding:4px 0;">Subtotal (sin IVA)</td>
-              <td style="font-size:12px;color:#888;text-align:right;padding:4px 0;"><t t-out="object.kora_money(kora_vat['subtotal'])"/></td>
-            </tr>
-            <tr>
-              <td style="font-size:12px;color:#888;padding:4px 0;">IVA (21%)</td>
-              <td style="font-size:12px;color:#888;text-align:right;padding:4px 0;"><t t-out="object.kora_money(kora_vat['vat'])"/></td>
-            </tr>
-            <tr>
-              <td style="font-size:12px;color:#888;padding:4px 0;">Envio</td>
-              <td style="font-size:12px;color:#2e7d32;font-weight:700;text-align:right;padding:4px 0;">Gratis</td>
-            </tr>
-            <tr style="border-top:2px solid #CDB4DB;">
-              <td style="font-size:13px;font-weight:700;color:#124880;padding:10px 0 0;text-transform:uppercase;letter-spacing:0.1em;">Total</td>
-              <td style="font-size:22px;font-weight:900;color:#124880;text-align:right;padding:10px 0 0;"><t t-out="object.kora_money(kora_vat['total'])"/></td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:0 40px 40px;text-align:center;">
-          <p style="margin:0 0 20px;font-size:13px;color:#888;line-height:1.6;">
-            La factura oficial en PDF esta adjunta a este correo.<br/>
-            Puedes ver el estado de tu pedido en tu area de cliente.
-          </p>
-          <a t-attf-href="{{ object.kora_frontend_url() }}/pedidos" style="display:inline-block;background:linear-gradient(135deg,#9c5fb5,#CDB4DB);color:#fff;text-decoration:none;font-size:11px;font-weight:800;letter-spacing:0.15em;text-transform:uppercase;padding:14px 40px;border-radius:10px;">
-            Ver mis pedidos
-          </a>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:24px 40px;border-top:1px solid #f0f0f0;text-align:center;">
-          <p style="margin:0;font-size:11px;color:#ccc;">KORA Fashion Store · <t t-out="object.kora_help_email()"/></p>
-        </td>
-      </tr>
-    </table>
-  </td></tr>
-</table>
+<div>
+<t t-set="kora_icon" t-value="'bag'"/>
+<t t-set="kora_eyebrow" t-value="'Pedido confirmado'"/>
+<t t-set="kora_title" t-value="'Gracias por tu compra, %s' % object.kora_customer_name()"/>
+<t t-set="kora_preheader" t-value="'Hemos recibido tu pedido %s. Te adjuntamos la factura.' % object.name"/>
+<t t-set="kora_vat" t-value="object.kora_vat_breakdown()"/>
+<t t-call="kora_api.mail_layout">
+  <p style="margin:0;text-align:center;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+    Hemos recibido tu pedido y ya lo estamos preparando. Te avisaremos por correo cuando salga de nuestro almacén.
+  </p>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:32px;background-color:#F8F6FA;border-radius:12px;">
+    <tr>
+      <td style="padding:14px 20px 6px;font-size:14px;line-height:20px;color:#6B6570;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Pedido</td>
+      <td align="right" style="padding:14px 20px 6px;font-size:14px;line-height:20px;color:#111111;font-weight:700;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;"><t t-out="object.name"/></td>
+    </tr>
+    <tr>
+      <td style="padding:6px 20px;font-size:14px;line-height:20px;color:#6B6570;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Fecha</td>
+      <td align="right" style="padding:6px 20px;font-size:14px;line-height:20px;color:#111111;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;"><t t-out="object.kora_date_text()"/></td>
+    </tr>
+    <tr>
+      <td style="padding:6px 20px 14px;font-size:14px;line-height:20px;color:#6B6570;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Entrega estimada</td>
+      <td align="right" style="padding:6px 20px 14px;font-size:14px;line-height:20px;color:#111111;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;"><t t-out="object.kora_delivery_days or 7"/> días hábiles</td>
+    </tr>
+  </table>
+
+  <div style="margin:36px 0 4px;font-size:11px;line-height:16px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#8A6FA3;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Resumen del pedido</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+    <tr t-foreach="object.kora_product_lines()" t-as="line">
+      <td valign="top" style="padding:16px 0;border-bottom:1px solid #EEE9F2;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+        <div style="font-size:15px;line-height:22px;font-weight:600;color:#111111;" t-out="line.product_id.product_tmpl_id.name or 'Producto'"/>
+        <div style="margin-top:2px;font-size:13px;line-height:20px;color:#8E8696;">
+          <t t-if="line.product_id.kora_size_value_id">Talla <t t-out="line.product_id.kora_size_value_id.name"/> · </t>Cantidad <t t-out="int(line.product_uom_qty)"/> · <t t-out="object.kora_money(line.price_unit)"/>/ud.
+        </div>
+      </td>
+      <td valign="top" align="right" style="padding:16px 0 16px 16px;border-bottom:1px solid #EEE9F2;font-size:15px;line-height:22px;font-weight:600;color:#111111;white-space:nowrap;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;" t-out="object.kora_money(line.price_unit * line.product_uom_qty)"/>
+    </tr>
+  </table>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;">
+    <tr t-if="object.kora_discount">
+      <td style="padding:5px 0;font-size:14px;line-height:20px;color:#6B6570;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Descuento (<t t-out="object.kora_promotion_id.code"/>)</td>
+      <td align="right" style="padding:5px 0;font-size:14px;line-height:20px;color:#2F855A;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">−<t t-out="object.kora_money(object.kora_discount)"/></td>
+    </tr>
+    <tr>
+      <td style="padding:5px 0;font-size:14px;line-height:20px;color:#6B6570;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Subtotal (sin IVA)</td>
+      <td align="right" style="padding:5px 0;font-size:14px;line-height:20px;color:#4A4550;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;" t-out="object.kora_money(kora_vat['subtotal'])"/>
+    </tr>
+    <tr>
+      <td style="padding:5px 0;font-size:14px;line-height:20px;color:#6B6570;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">IVA (21%)</td>
+      <td align="right" style="padding:5px 0;font-size:14px;line-height:20px;color:#4A4550;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;" t-out="object.kora_money(kora_vat['vat'])"/>
+    </tr>
+    <tr>
+      <td style="padding:5px 0;font-size:14px;line-height:20px;color:#6B6570;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Envío</td>
+      <td align="right" style="padding:5px 0;font-size:14px;line-height:20px;color:#2F855A;font-weight:600;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Gratis</td>
+    </tr>
+    <tr>
+      <td style="padding:16px 0 0;border-top:2px solid #111111;font-size:15px;line-height:22px;font-weight:700;color:#111111;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Total</td>
+      <td align="right" style="padding:16px 0 0;border-top:2px solid #111111;font-size:22px;line-height:28px;font-weight:700;color:#111111;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;" t-out="object.kora_money(kora_vat['total'])"/>
+    </tr>
+  </table>
+
+  <table t-if="object.kora_shipping_address" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:32px;">
+    <tr>
+      <td style="padding:16px 20px;background-color:#FAFAFB;border:1px solid #EEEAF1;border-radius:10px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+        <div style="font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#8E8696;">Dirección de envío</div>
+        <div style="margin-top:4px;font-size:14px;line-height:21px;color:#111111;" t-out="object.kora_shipping_address"/>
+      </td>
+    </tr>
+  </table>
+
+  <p style="margin:28px 0 0;text-align:center;font-size:13px;line-height:20px;color:#8E8696;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+    Te adjuntamos la factura en PDF. También puedes seguir tu pedido en tu área de cliente.
+  </p>
+  <t t-call="kora_api.mail_button">
+    <t t-set="kora_href" t-value="'%s/pedidos/%s' % (object.kora_frontend_url(), object.id)"/>
+    <t t-set="kora_label" t-value="'Ver mi pedido'"/>
+  </t>
+</t>
+</div>
             </field>
         </record>
 
-        <!-- EmailService.sendOrderStatusUpdateEmail -->
+        <!-- Cambio de estado del pedido -->
         <record id="mail_template_order_status" model="mail.template">
             <field name="name">Kora: estado del pedido</field>
             <field name="model_id" ref="sale.model_sale_order"/>
-            <field name="subject">{{ object.kora_status_info()['icon'] }} Pedido {{ object.name }} — {{ object.kora_status_info()['label'] }} | KORA</field>
+            <field name="subject">{{ object.kora_status_info()['subject'] }} — KORA</field>
             <field name="email_from">{{ object.env['ir.config_parameter'].sudo().get_param('kora.mail_from') }}</field>
             <field name="email_to">{{ object.kora_customer_email() }}</field>
             <field name="use_default_to" eval="False"/>
             <field name="auto_delete" eval="True"/>
             <field name="body_html" type="html">
+<div>
 <t t-set="info" t-value="object.kora_status_info()"/>
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:40px 0;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
-  <tr><td align="center">
-    <table width="580" cellpadding="0" cellspacing="0" style="background:#fff;border:1px solid #e8e8e8;border-radius:16px;overflow:hidden;">
-      <tr><td style="background:linear-gradient(135deg,#9c5fb5,#CDB4DB);padding:32px 40px;">
-        <table cellpadding="0" cellspacing="0" width="100%"><tr>
-          <td><p style="margin:0;font-size:32px;font-weight:900;letter-spacing:0.15em;color:#fff;text-transform:uppercase;">KORA</p></td>
-          <td align="right"><span style="display:inline-block;background:rgba(255,255,255,0.2);color:#fff;font-size:12px;font-weight:700;padding:8px 16px;border-radius:20px;border:1px solid rgba(255,255,255,0.4);"><t t-out="info['icon']"/> <t t-out="info['label']"/></span></td>
-        </tr></table>
-      </td></tr>
-      <tr><td style="padding:40px 40px 24px;">
-        <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#CDB4DB;">Actualización de pedido</p>
-        <h1 style="margin:0 0 16px;font-size:24px;font-weight:800;color:#111;">Hola <t t-out="object.kora_customer_name()"/>,<br/>tu pedido está <span t-attf-style="color:{{ info['color'] }};"><t t-out="info['label'].lower()"/></span></h1>
-        <p style="margin:0;font-size:14px;color:#666;line-height:1.7;"><t t-out="info['message']"/></p>
-      </td></tr>
-      <tr><td style="padding:0 40px 24px;">
-        <table cellpadding="0" cellspacing="0" width="100%"><tr>
-          <td width="50%" style="padding-right:8px;">
-            <div style="background:#f0eaf5;border:1px solid #e0d0eb;border-radius:10px;padding:16px 18px;">
-              <p style="margin:0 0 6px;font-size:9px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#9c5fb5;">Número de pedido</p>
-              <p style="margin:0;font-size:20px;font-weight:900;color:#124880;"><t t-out="object.name"/></p>
-            </div>
-          </td>
-          <td width="50%" style="padding-left:8px;">
-            <div t-attf-style="background:{{ info['color'] }}22;border:1px solid {{ info['color'] }}44;border-radius:10px;padding:16px 18px;">
-              <p t-attf-style="margin:0 0 6px;font-size:9px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:{{ info['color'] }};">Estado actual</p>
-              <p t-attf-style="margin:0;font-size:18px;font-weight:900;color:{{ info['color'] }};"><t t-out="info['icon']"/> <t t-out="info['label']"/></p>
-            </div>
-          </td>
-        </tr></table>
-      </td></tr>
-      <tr><td style="padding:0 40px 24px;">
-        <p style="margin:0 0 12px;font-size:9px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#9c5fb5;">Progreso del pedido</p>
-        <div style="background:#fafafa;border:1px solid #f0f0f0;border-radius:12px;padding:20px;">
-          <table cellpadding="0" cellspacing="0">
-            <tr t-foreach="info['timeline']" t-as="step">
-              <td style="padding:4px 0;vertical-align:middle;">
-                <div t-attf-style="width:12px;height:12px;border-radius:50%;background:{{ info['color'] if step['done'] else '#e5e7eb' }};{{ ('border:2px solid ' + info['color'] + ';') if step['current'] else '' }} display:inline-block;"></div>
-              </td>
-              <td t-attf-style="padding:4px 0 4px 10px;font-size:13px;color:{{ '#111' if step['done'] else '#9ca3af' }};{{ 'font-weight:800;' if step['current'] else 'font-weight:500;' }}"><t t-out="step['label']"/><t t-if="step['current']"> ← Actual</t></td>
-            </tr>
-          </table>
-        </div>
-      </td></tr>
-      <tr><td style="padding:0 40px 40px;text-align:center;">
-        <a t-attf-href="{{ object.kora_frontend_url() }}/pedidos" style="display:inline-block;background:linear-gradient(135deg,#9c5fb5,#CDB4DB);color:#fff;text-decoration:none;font-size:11px;font-weight:800;letter-spacing:0.15em;text-transform:uppercase;padding:14px 40px;border-radius:10px;">
-          Ver mis pedidos
-        </a>
-      </td></tr>
-      <tr><td style="padding:24px 40px;border-top:1px solid #f0f0f0;text-align:center;">
-        <p style="margin:0;font-size:11px;color:#ccc;">KORA Fashion Store · <t t-out="object.kora_help_email()"/></p>
-      </td></tr>
-    </table>
-  </td></tr>
-</table>
+<t t-set="kora_icon" t-value="info['icon']"/>
+<t t-set="kora_eyebrow" t-value="'Pedido %s' % object.name"/>
+<t t-set="kora_title" t-value="info['title']"/>
+<t t-set="kora_preheader" t-value="info['message']"/>
+<t t-call="kora_api.mail_layout">
+  <p style="margin:0;text-align:center;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+    Hola <strong style="color:#111111;" t-out="object.kora_customer_name()"/>, <t t-out="info['message'][0].lower() + info['message'][1:]"/>
+  </p>
+
+  <div style="margin:36px 0 16px;font-size:11px;line-height:16px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#8A6FA3;text-align:center;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Progreso del pedido</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+    <tr>
+      <td t-foreach="info['timeline']" t-as="step" width="25%" align="center" valign="top" style="padding:0 4px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+        <img t-attf-src="/kora_api/static/img/mail/{{ 'step-done' if step['done'] else ('step-current' if step['current'] else 'step-todo') }}.png"
+             width="28" height="28" alt="" style="display:block;margin:0 auto;width:28px;height:28px;border:0;"/>
+        <div t-attf-style="margin-top:8px;font-size:12px;line-height:16px;{{ 'font-weight:700;color:#111111;' if step['current'] else ('color:#4A4550;' if step['done'] else 'color:#B3ACB9;') }}" t-out="step['label']"/>
+      </td>
+    </tr>
+  </table>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:32px;background-color:#F8F6FA;border-radius:12px;">
+    <tr>
+      <td style="padding:14px 20px 6px;font-size:14px;line-height:20px;color:#6B6570;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Pedido</td>
+      <td align="right" style="padding:14px 20px 6px;font-size:14px;line-height:20px;color:#111111;font-weight:700;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;"><t t-out="object.name"/></td>
+    </tr>
+    <tr>
+      <td style="padding:6px 20px;font-size:14px;line-height:20px;color:#6B6570;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Estado</td>
+      <td align="right" style="padding:6px 20px;font-size:14px;line-height:20px;color:#111111;font-weight:700;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;"><span t-attf-style="color:{{ info['color'] }};" t-out="info['label']"/></td>
+    </tr>
+    <tr t-if="object.kora_status != 'DELIVERED'">
+      <td style="padding:6px 20px 14px;font-size:14px;line-height:20px;color:#6B6570;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">Entrega estimada</td>
+      <td align="right" style="padding:6px 20px 14px;font-size:14px;line-height:20px;color:#111111;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;"><t t-out="object.kora_delivery_days or 7"/> días hábiles desde la compra</td>
+    </tr>
+  </table>
+
+  <t t-call="kora_api.mail_button">
+    <t t-set="kora_href" t-value="'%s/pedidos/%s' % (object.kora_frontend_url(), object.id)"/>
+    <t t-set="kora_label" t-value="'Seguir mi pedido'"/>
+  </t>
+</t>
+</div>
             </field>
         </record>
 
-        <!-- EmailService.sendContactReplyEmail -->
+        <!-- Respuesta a un mensaje de contacto -->
         <record id="mail_template_contact_reply" model="mail.template">
             <field name="name">Kora: respuesta a contacto</field>
             <field name="model_id" ref="model_kora_contact_report"/>
             <field name="subject">Re: {{ object.subject }} — KORA</field>
             <field name="email_from">{{ object.env['ir.config_parameter'].sudo().get_param('kora.mail_from') }}</field>
             <field name="email_to">{{ object.email }}</field>
+            <field name="reply_to">{{ object.env['ir.config_parameter'].sudo().get_param('kora.help_email') or '' }}</field>
             <field name="use_default_to" eval="False"/>
             <field name="auto_delete" eval="True"/>
             <field name="body_html" type="html">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:40px 0;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
-  <tr><td align="center">
-    <table width="580" cellpadding="0" cellspacing="0" style="background:#fff;border:1px solid #e8e8e8;border-radius:16px;overflow:hidden;">
-      <tr><td style="background:linear-gradient(135deg,#9c5fb5,#CDB4DB);padding:32px 40px;">
-        <p style="margin:0;font-size:32px;font-weight:900;letter-spacing:0.15em;color:#fff;text-transform:uppercase;">KORA</p>
-        <p style="margin:4px 0 0;font-size:10px;color:rgba(255,255,255,0.7);letter-spacing:0.2em;text-transform:uppercase;">Atención al cliente</p>
-      </td></tr>
-      <tr><td style="padding:40px 40px 24px;">
-        <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#CDB4DB;">Respuesta a tu consulta</p>
-        <h1 style="margin:0 0 16px;font-size:22px;font-weight:800;color:#111;">Hola <t t-out="object.name or 'cliente'"/>,</h1>
-        <p style="margin:0;font-size:14px;color:#666;line-height:1.7;">Hemos respondido a tu consulta sobre: <strong t-out="object.subject"/></p>
-      </td></tr>
-      <tr><td style="padding:0 40px 24px;">
-        <div style="background:#f0eaf5;border-left:3px solid #CDB4DB;border-radius:8px;padding:16px 20px;margin-bottom:16px;">
-          <p style="margin:0 0 6px;font-size:9px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#9c5fb5;">Tu mensaje original</p>
-          <p style="margin:0;font-size:13px;color:#666;line-height:1.6;white-space:pre-line;" t-out="object.message"/>
+<div>
+<t t-set="kora_icon" t-value="'message'"/>
+<t t-set="kora_eyebrow" t-value="'Atención al cliente'"/>
+<t t-set="kora_title" t-value="'Hemos respondido a tu consulta'"/>
+<t t-set="kora_preheader" t-value="(object.admin_reply or '')[:120]"/>
+<t t-call="kora_api.mail_layout">
+  <p style="margin:0;text-align:center;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+    Hola <strong style="color:#111111;" t-out="object.name or 'cliente'"/>, gracias por escribirnos.
+    Esta es nuestra respuesta a tu consulta sobre <strong style="color:#111111;" t-out="object.subject"/>.
+  </p>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:32px;">
+    <tr>
+      <td style="padding:22px 24px;background-color:#FAF7FC;border-left:4px solid #CDB4DB;border-radius:4px 10px 10px 4px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+        <div style="font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#8A6FA3;">Respuesta de KORA</div>
+        <div style="margin-top:8px;font-size:15px;line-height:24px;color:#111111;white-space:pre-line;" t-out="object.admin_reply"/>
+        <div style="margin-top:14px;font-size:14px;line-height:20px;color:#6B6570;">El equipo de KORA</div>
+      </td>
+    </tr>
+  </table>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;">
+    <tr>
+      <td style="padding:16px 20px;background-color:#FAFAFB;border:1px solid #EEEAF1;border-radius:10px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+        <div style="font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#8E8696;">
+          Tu mensaje<t t-if="object.create_date"> · <t t-out="format_date(object.create_date, lang_code='es_ES')"/></t>
         </div>
-        <div style="background:#f8f8f8;border-left:3px solid #9c5fb5;border-radius:8px;padding:16px 20px;">
-          <p style="margin:0 0 6px;font-size:9px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#9c5fb5;">Respuesta de KORA</p>
-          <p style="margin:0;font-size:14px;color:#111;line-height:1.7;white-space:pre-line;" t-out="object.admin_reply"/>
-        </div>
-      </td></tr>
-      <tr><td style="padding:0 40px 40px;text-align:center;">
-        <p style="margin:0 0 20px;font-size:13px;color:#888;">Si tienes más dudas, no dudes en contactarnos de nuevo.</p>
-      </td></tr>
-      <tr><td style="padding:24px 40px;border-top:1px solid #f0f0f0;text-align:center;">
-        <p style="margin:0;font-size:11px;color:#ccc;">KORA Fashion Store · <t t-out="object.env['ir.config_parameter'].sudo().get_param('kora.help_email') or 'koramailhelp@gmail.com'"/></p>
-      </td></tr>
-    </table>
-  </td></tr>
-</table>
+        <div style="margin-top:6px;font-size:13px;line-height:20px;color:#6B6570;white-space:pre-line;" t-out="object.message"/>
+      </td>
+    </tr>
+  </table>
+
+  <p style="margin:28px 0 0;text-align:center;font-size:13px;line-height:20px;color:#8E8696;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+    ¿Necesitas algo más? Responde a este correo y te ayudaremos.
+  </p>
+</t>
+</div>
             </field>
         </record>
 
