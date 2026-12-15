@@ -74,3 +74,11 @@ class TestBackoffice(KoraApiCase):
         plain = msg.get_body(("plain",)).get_content()
         self.assertIn("Hola", plain)
         self.assertNotIn("shield", plain, "La versión de texto no lleva los iconos")
+
+    def test_invoice_prefix(self):
+        """Las facturas se numeran FAC/2026/00001 (sin facturas publicadas todavía)."""
+        journal = self.env["account.journal"].search(
+            [("type", "=", "sale"), ("company_id", "=", self.env.ref("base.main_company").id)], limit=1)
+        self.env["account.move"].search([("journal_id", "=", journal.id)]).unlink()
+        self.env["res.company"]._kora_setup_invoicing()
+        self.assertEqual(journal.code, "FAC")

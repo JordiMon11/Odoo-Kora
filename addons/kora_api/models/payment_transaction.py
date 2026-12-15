@@ -91,6 +91,13 @@ class PaymentTransaction(models.Model):
             self.env.ref("payment.cron_post_process_payment_tx")._trigger()
         return result
 
+    def _post_process(self):
+        """Después de crear y publicar la factura, se envía el correo de KORA con el PDF."""
+        result = super()._post_process()
+        orders = self.filtered(lambda tx: tx.state == "done").sale_order_ids
+        orders.filtered(lambda o: o.kora_bag_id and o.state == "sale")._kora_send_confirmation()
+        return result
+
     def _send_invoice(self):
         """Los clientes de la tienda reciben el correo de KORA con su factura, no el de Odoo."""
         return super(PaymentTransaction, self.filtered(lambda tx: not tx.sale_order_ids.filtered("kora_bag_id")))._send_invoice()

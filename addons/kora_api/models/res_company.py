@@ -25,3 +25,18 @@ class ResCompany(models.Model):
             _logger.warning("La compañía ya tiene movimientos contables: no se cambia la moneda a EUR")
             return
         company.currency_id = eur
+
+    @api.model
+    def _kora_setup_invoicing(self):
+        """Las facturas se numeran FAC/2026/00001 (en vez de INV/...), si aún no hay ninguna publicada."""
+        company = self.env.ref("base.main_company")
+        journal = self.env["account.journal"].sudo().search(
+            [("type", "=", "sale"), ("company_id", "=", company.id)], limit=1)
+        if not journal or journal.code == "FAC":
+            return
+        if self.env["account.move"].sudo().search_count(
+            [("journal_id", "=", journal.id), ("state", "=", "posted")], limit=1
+        ):
+            _logger.info("El diario de ventas ya tiene facturas publicadas: se mantiene el prefijo %s", journal.code)
+            return
+        journal.code = "FAC"

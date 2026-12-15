@@ -2,6 +2,18 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí.
 
+## [4.6.0] - 2026-12-15
+
+### Cambiado
+
+- La factura PDF incluye todo lo que exige el Real Decreto 1619/2012: número de la factura de Odoo (`FAC/2026/00001`) y fecha de expedición, emisor con razón social, NIF y domicilio, cliente, fecha del pedido, conceptos con precio unitario sin IVA y tipo de IVA, base imponible, cuota, desglose del IVA y total. Las líneas cuadran al céntimo con la base imponible.
+- El correo «Pedido confirmado» se envía cuando Odoo ya ha creado la factura, así el PDF adjunto lleva su número.
+- Las facturas se numeran con el prefijo `FAC` (si aún no hay ninguna publicada con otro).
+
+### Añadido
+
+- Variables `KORA_COMPANY_NAME`, `KORA_COMPANY_VAT`, `KORA_COMPANY_STREET`, `KORA_COMPANY_ZIP`, `KORA_COMPANY_CITY` y `KORA_COMPANY_PHONE`: datos fiscales del emisor. Al arrancar se avisa si falta el NIF.
+
 ## [4.5.0] - 2026-12-15
 
 ### Cambiado

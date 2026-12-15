@@ -40,6 +40,10 @@ La mayoría también se pueden cambiar sin tocar el `.env`, desde Odoo: **Ajuste
 | `KORA_JWT_SECRET` | generada | Clave de firma de los JWT. Si está vacía se genera una al instalar y se conserva en la BD |
 | `KORA_MAIL_FROM` | `KORA <koramailhelp@gmail.com>` | Remitente de los correos. Ponlo entre comillas en `.env` por los signos `< >` |
 | `KORA_HELP_EMAIL` | `koramailhelp@gmail.com` | Correo de ayuda del pie de los correos y de la factura |
+| `KORA_COMPANY_NAME` | `KORA Fashion Store` | Razón social del emisor de las facturas |
+| `KORA_COMPANY_VAT` | vacío | NIF del emisor. **Obligatorio en las facturas** |
+| `KORA_COMPANY_STREET`, `KORA_COMPANY_ZIP`, `KORA_COMPANY_CITY` | vacío | Domicilio fiscal del emisor. **Obligatorio en las facturas** |
+| `KORA_COMPANY_PHONE` | vacío | Teléfono (opcional) |
 | `KORA_RATE_LIMIT` | `1` | Límite de intentos en login, 2FA y recuperar contraseña. `0` lo desactiva |
 | `KORA_OAUTH_SECRET` | vacío | Opcional. Si se define, `/auth/oauth-login` exige además la cabecera `X-Kora-OAuth-Secret` con este valor |
 | `GOOGLE_CLIENT_ID` | vacío | ID de cliente OAuth de Google (el mismo de la web). Odoo solo acepta tokens de Google emitidos para este cliente. Vacío: login con Google desactivado |

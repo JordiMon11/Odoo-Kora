@@ -53,9 +53,20 @@ class TestParity(KoraApiCase):
         order = self.call("POST", f"/orders/from-bag/{bag_id}", {}, user=self.customer).json()
         report = self.env.ref("kora_api.action_report_kora_invoice")
         html = self.env["ir.actions.report"]._render_qweb_html(report.report_name, [order["id"]])[0].decode()
-        for text in ("Factura", f"KOR-{order['id']:06d}", "Facturado a", "Emitida por", "Resumen del pedido",
-                     "Zapatilla Test", "IVA (21%)", "50.00 €", "Gracias por comprar en KORA", "Conserva este documento"):
+        sale = self.env["sale.order"].browse(order["id"])
+        sale.company_id.write({"name": "KORA Fashion Store", "vat": "B12345678", "street": "Calle Mayor 1",
+                               "zip": "08001", "city": "Barcelona"})
+        html = self.env["ir.actions.report"]._render_qweb_html(report.report_name, [order["id"]])[0].decode()
+        # Lo que exige el RD 1619/2012: número y fecha, emisor con NIF y domicilio, cliente,
+        # conceptos sin IVA, tipo, base imponible, cuota y total
+        for text in ("Factura", f"KOR-{order['id']:06d}", "Fecha de expedición", "Emisor", "KORA Fashion Store",
+                     "NIF: B12345678", "Calle Mayor 1", "08001 Barcelona", "Cliente", "Ana", "Zapatilla Test",
+                     "Precios unitarios e importes sin IVA", "Base imponible", "41.32 €", "IVA (21%)", "8.68 €",
+                     "50.00 €", "Desglose del IVA", "Conserva este documento"):
             self.assertIn(text, html)
+        data = sale.kora_invoice_data()
+        self.assertEqual(round(sum(line["amount"] for line in data["lines"]), 2), data["base"])
+        self.assertEqual(round(data["base"] + data["vat"], 2), data["total"])
         pdf, _ = self.env["ir.actions.report"].with_context(force_report_rendering=True)._render_qweb_pdf(
             report.report_name, [order["id"]])
         self.assertTrue(pdf.startswith(b"%PDF"))

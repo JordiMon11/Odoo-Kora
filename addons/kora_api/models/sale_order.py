@@ -60,6 +60,7 @@ class SaleOrder(models.Model):
     kora_amount_paid = fields.Float("Importe cobrado", copy=False, readonly=True)
     kora_stripe_url = fields.Char("Ver en Stripe", compute="_compute_kora_stripe_url")
     kora_legacy_id = fields.Integer("ID en Spring", copy=False, index=True, readonly=True)
+    kora_confirmation_sent = fields.Boolean("Correo de confirmación enviado", copy=False, readonly=True)
 
     def _compute_kora_stripe_url(self):
         provider = self.env["payment.provider"].sudo().search([("code", "=", "stripe")], limit=1)
@@ -170,6 +171,15 @@ class SaleOrder(models.Model):
                 "user_id": order.kora_user_id.id,
                 "stripe_payment_intent": tx.provider_reference or False,
             })
+            # Pagado con Stripe: el correo sale después, cuando Odoo ya ha creado la factura
+            # (payment.transaction._post_process), para que el PDF lleve el número de factura.
+            if not tx:
+                order._kora_send_confirmation()
+
+    def _kora_send_confirmation(self):
+        """Correo «Pedido confirmado» con la factura PDF. Una sola vez por pedido."""
+        for order in self.filtered(lambda o: o.kora_bag_id and not o.kora_confirmation_sent):
+            order.kora_confirmation_sent = True
             order._kora_send_mail("kora_api.mail_template_order_confirmation")
 
     def _send_order_confirmation_mail(self):
@@ -294,6 +304,62 @@ class SaleOrder(models.Model):
         total = self.amount_total
         subtotal = total / (1 + VAT_RATE)
         return {"subtotal": subtotal, "vat": total - subtotal, "total": total}
+
+    def kora_invoice_data(self):
+        """Todo lo que tiene que salir en la factura (Real Decreto 1619/2012, art. 6).
+
+        Los precios de la tienda llevan el IVA incluido. En la factura cada línea se muestra sin IVA
+        y abajo la base imponible, el tipo y la cuota de IVA y el total. Las líneas se ajustan al
+        céntimo para que sumen exactamente la base imponible.
+        """
+        self.ensure_one()
+        invoice = self.invoice_ids.filtered(lambda m: m.move_type == "out_invoice" and m.state == "posted")[:1]
+        totals = self.kora_vat_breakdown()
+        base = round(totals["subtotal"], 2)
+        lines = []
+        for line in self.kora_product_lines():
+            amount = round(line.price_unit * line.product_uom_qty / (1 + VAT_RATE), 2)
+            lines.append({
+                "name": line.product_id.product_tmpl_id.name or "Producto",
+                "size": line.product_id.kora_size_value_id.name or "",
+                "qty": int(line.product_uom_qty),
+                "unit": round(line.price_unit / (1 + VAT_RATE), 2),
+                "amount": amount,
+            })
+        lines_total = round(sum(line["amount"] for line in lines), 2)
+        discount = round(lines_total - base, 2) if self.kora_discount else 0.0
+        if lines and not self.kora_discount and lines_total != base:
+            lines[-1]["amount"] = round(lines[-1]["amount"] + base - lines_total, 2)
+            lines_total = base
+        issue_date = invoice.invoice_date or fields.Date.context_today(self, self.date_order)
+        order_date = fields.Datetime.context_timestamp(self.with_context(tz="Europe/Madrid"), self.date_order).date()
+        return {
+            "number": invoice.name or self.name,
+            "date": issue_date.strftime("%d/%m/%Y"),
+            "order_date": order_date.strftime("%d/%m/%Y"),
+            "lines": lines,
+            "lines_total": lines_total,
+            "discount": discount,
+            "base": base,
+            "vat_rate": int(VAT_RATE * 100),
+            "vat": round(totals["total"] - base, 2),
+            "total": round(totals["total"], 2),
+            "paid": self.kora_payment_state == "paid",
+        }
+
+    def kora_company_info(self):
+        """Datos fiscales de quien emite la factura (Ajustes > Compañías en Odoo)."""
+        self.ensure_one()
+        company = self.company_id
+        city = " ".join(filter(None, [company.zip, company.city]))
+        return {
+            "name": company.name,
+            "vat": company.vat,
+            "address": [part for part in (company.street, company.street2, city, company.state_id.name) if part],
+            "email": self.kora_help_email(),
+            "phone": company.phone,
+            "registry": company.company_registry,
+        }
 
     def kora_money(self, amount):
         return "%.2f €" % (amount or 0.0)

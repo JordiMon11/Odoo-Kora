@@ -5,6 +5,7 @@ pasan todas las llamadas de Odoo a la API de Stripe.
 """
 
 from ast import literal_eval
+import base64
 import hashlib
 import hmac
 import json
@@ -173,9 +174,17 @@ class TestStripePayment(KoraApiCase):
         self.assertIn(invoice.payment_state, ("paid", "in_payment"))
         self.assertTrue(tx.payment_id)
 
-        # El cliente recibe el correo de KORA (no el de Odoo)
+        # El cliente recibe el correo de KORA (no el de Odoo), con la factura ya numerada por Odoo
         mails = self.env["mail.mail"].search([("model", "=", "sale.order"), ("res_id", "=", order.id)])
-        self.assertEqual(len(mails.filtered(lambda m: order.name in (m.subject or ""))), 1)
+        confirmation = mails.filtered(lambda m: order.name in (m.subject or ""))
+        self.assertEqual(len(confirmation), 1)
+        self.assertTrue(order.kora_confirmation_sent)
+        data = order.kora_invoice_data()
+        self.assertEqual(data["number"], invoice.name, "La factura lleva el número de la factura de Odoo")
+        self.assertEqual(data["total"], 90.0)
+        self.assertEqual(round(data["lines_total"] - data["discount"], 2), data["base"])
+        attachment = base64.b64decode(confirmation.attachment_ids.datas).decode()
+        self.assertIn(invoice.name, attachment)
 
         # Repetir la llamada no crea nada nuevo
         self.call("POST", f"/orders/from-bag/{bag_id}", {}, user=self.customer)

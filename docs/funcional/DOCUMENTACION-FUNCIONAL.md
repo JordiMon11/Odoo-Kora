@@ -276,7 +276,23 @@ Todos los correos comparten el mismo diseño: la marca KORA arriba, una tarjeta 
 
 ![Correo de cambio de estado del pedido](../img/correo-estado.png)
 
-**La factura en PDF** que se adjunta al correo de confirmación tiene el mismo estilo: la marca KORA, la franja lila, los datos del cliente y del pedido, los artículos, el IVA desglosado y el total. Si el pedido está cobrado, lleva la marca **Pagada**. Si en Odoo se rellenan el NIF y la dirección de la empresa (**Ajustes > Compañías**), salen en el apartado "Emitida por".
+**La factura en PDF** que se adjunta al correo de confirmación tiene el mismo estilo y todo lo que exige la ley para una factura en España (Real Decreto 1619/2012, artículo 6):
+
+| Dato obligatorio | Dónde sale |
+|---|---|
+| Número de factura correlativo | Arriba a la derecha. Es el número de la factura de Odoo: `FAC/2026/00001` |
+| Fecha de expedición | Debajo del número |
+| Emisor: razón social, NIF y domicilio | Bloque **Emisor**. Se rellena en el `.env` (`KORA_COMPANY_NAME`, `KORA_COMPANY_VAT`, `KORA_COMPANY_STREET`, `KORA_COMPANY_ZIP`, `KORA_COMPANY_CITY`) o en Odoo: **Ajustes > Compañías** |
+| Cliente: nombre y domicilio (y NIF si lo tiene) | Bloque **Cliente** |
+| Fecha de la operación | Bloque **Pedido** (fecha del pedido) |
+| Descripción, cantidad y precio unitario sin IVA | Tabla **Conceptos** |
+| Tipo de IVA, base imponible y cuota | Totales y **Desglose del IVA** |
+| Descuentos | Línea **Descuento** con el código usado |
+| Importe total | **Total factura** |
+
+Si el pedido está cobrado, lleva el sello **Pagada**. El correo de confirmación se envía en cuanto Odoo ha creado la factura, para que el PDF lleve su número.
+
+**Importante:** sin NIF ni domicilio la factura no es válida. Al arrancar, Odoo avisa en el registro si falta el NIF.
 
 ![Factura en PDF](../img/factura.png)
 
