@@ -87,35 +87,11 @@ if provider and stripe_values:
         provider.write({"state": "enabled" if live else "test", "is_published": True})
         print(f"[kora] Stripe activado en modo {'producción' if live else 'prueba'}")
 
-# Datos fiscales de la compañía: salen en la factura como emisor (Ajustes > Compañías)
-company = env.ref("base.main_company")
-company_values = {
-    field: os.environ[var]
-    for field, var in {
-        "name": "KORA_COMPANY_NAME",
-        "vat": "KORA_COMPANY_VAT",
-        "street": "KORA_COMPANY_STREET",
-        "zip": "KORA_COMPANY_ZIP",
-        "city": "KORA_COMPANY_CITY",
-        "phone": "KORA_COMPANY_PHONE",
-    }.items()
-    if os.environ.get(var)
-}
-if not company.country_id:
-    company_values["country_id"] = env.ref("base.es").id
-if "name" not in company_values and company.name in ("My Company", "YourCompany"):
-    company_values["name"] = "KORA Fashion Store"
-if company_values:
-    company.write(company_values)
-if not company.vat:
-    print("[kora] Aviso: la compañía no tiene NIF. Ponlo en KORA_COMPANY_VAT o en Ajustes > Compañías: es obligatorio en las facturas")
-
 jwt_secret = os.environ.get("KORA_JWT_SECRET") or params.get_param("kora.jwt_secret") or secrets.token_urlsafe(48)
 params.set_param("kora.jwt_secret", jwt_secret)
 
 # Moneda EUR: se aplica aquí porque el plan contable genérico de Odoo se carga en USD
 env["res.company"]._kora_setup_currency()
-env["res.company"]._kora_setup_invoicing()
 
 if os.environ.get("KORA_PUBLIC_URL"):
     params.set_param("web.base.url", os.environ["KORA_PUBLIC_URL"].rstrip("/"))

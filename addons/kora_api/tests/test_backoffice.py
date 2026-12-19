@@ -82,3 +82,19 @@ class TestBackoffice(KoraApiCase):
         self.env["account.move"].search([("journal_id", "=", journal.id)]).unlink()
         self.env["res.company"]._kora_setup_invoicing()
         self.assertEqual(journal.code, "FAC")
+
+    def test_invoice_data_in_settings(self):
+        """Los datos fiscales se rellenan en Kora > Configuración > Ajustes y salen en la factura."""
+        settings = self.env["res.config.settings"].create({
+            "kora_company_name": "KORA Fashion Store", "kora_company_vat": "B87654321",
+            "kora_company_street": "Calle Nueva 5", "kora_company_zip": "46001", "kora_company_city": "Valencia",
+        })
+        settings.execute()
+        company = self.env.company
+        self.assertEqual((company.vat, company.street, company.city), ("B87654321", "Calle Nueva 5", "Valencia"))
+        order = self._order()
+        info = order.kora_company_info()
+        self.assertEqual(info["vat"], "B87654321")
+        self.assertIn("46001 Valencia", info["address"])
+        action = settings.action_kora_preview_invoice()
+        self.assertEqual(action.get("report_name"), "kora_api.report_kora_invoice", action)

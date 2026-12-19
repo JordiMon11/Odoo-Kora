@@ -18,6 +18,29 @@
                             </div>
                         </setting>
                     </block>
+                    <block title="Facturación" name="kora_invoicing">
+                        <div class="col-12 px-4 mb-2" invisible="kora_company_vat and kora_company_street and kora_company_city">
+                            <div class="alert alert-warning mb-0" role="alert">
+                                Faltan datos fiscales. Para que las facturas sean válidas tienen que llevar el NIF y el domicilio de quien las emite.
+                            </div>
+                        </div>
+                        <setting string="Datos del emisor" help="Salen en todas las facturas de la tienda (Real Decreto 1619/2012). Son los datos de la compañía de Odoo.">
+                            <div class="content-group">
+                                <div class="row mt8"><label for="kora_company_name" class="col-lg-4 o_light_label"/><field name="kora_company_name" required="1"/></div>
+                                <div class="row"><label for="kora_company_vat" class="col-lg-4 o_light_label"/><field name="kora_company_vat" placeholder="B12345678"/></div>
+                                <div class="row"><label for="kora_company_registry" class="col-lg-4 o_light_label"/><field name="kora_company_registry" placeholder="Opcional"/></div>
+                            </div>
+                        </setting>
+                        <setting string="Domicilio fiscal" help="Dirección que aparece en las facturas como domicilio del emisor.">
+                            <div class="content-group">
+                                <div class="row mt8"><label for="kora_company_street" class="col-lg-4 o_light_label"/><field name="kora_company_street" placeholder="Calle y número"/></div>
+                                <div class="row"><label for="kora_company_zip" class="col-lg-4 o_light_label"/><field name="kora_company_zip"/></div>
+                                <div class="row"><label for="kora_company_city" class="col-lg-4 o_light_label"/><field name="kora_company_city"/></div>
+                                <div class="row"><label for="kora_company_phone" class="col-lg-4 o_light_label"/><field name="kora_company_phone" placeholder="Opcional"/></div>
+                            </div>
+                            <button name="action_kora_preview_invoice" type="object" string="Ver una factura de ejemplo" icon="oi-arrow-right" class="btn-link"/>
+                        </setting>
+                    </block>
                     <block title="Pagos" name="kora_payments">
                         <setting string="Stripe" help="Las claves de Stripe se guardan en el proveedor de pago Stripe de Odoo. Ahí también se crea el webhook.">
                             <div class="mt8">Estado: <field name="kora_stripe_state" class="fw-bold"/></div>

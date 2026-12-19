@@ -2,6 +2,17 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí.
 
+## [4.7.0] - 2026-12-19
+
+### Cambiado
+
+- Los datos fiscales del emisor de las facturas (razón social, NIF, domicilio, teléfono y registro mercantil) se rellenan en Odoo: **Kora > Configuración > Ajustes > Facturación**, con un aviso mientras falten y un botón para ver una factura de ejemplo. Ya no hay que tocar el `.env`.
+- Al instalar o actualizar el módulo, la compañía se prepara sola: nombre «KORA Fashion Store» si tenía el de por defecto, país España y facturas con prefijo `FAC`.
+
+### Eliminado
+
+- Variables `KORA_COMPANY_*` del `.env`.
+
 ## [4.6.0] - 2026-12-15
 
 ### Cambiado

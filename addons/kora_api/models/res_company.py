@@ -28,8 +28,21 @@ class ResCompany(models.Model):
 
     @api.model
     def _kora_setup_invoicing(self):
-        """Las facturas se numeran FAC/2026/00001 (en vez de INV/...), si aún no hay ninguna publicada."""
+        """Prepara la facturación: nombre y país de la compañía, y facturas numeradas FAC/2026/00001.
+
+        Los datos fiscales (NIF, domicilio...) se ponen en Odoo: Kora > Configuración > Ajustes > Facturación.
+        """
         company = self.env.ref("base.main_company")
+        if company.name in ("My Company", "YourCompany"):
+            company.name = "KORA Fashion Store"
+        if not company.country_id:
+            company.country_id = self.env.ref("base.es")
+        # Sin diseño de documento elegido, Odoo abre un asistente antes de imprimir la factura
+        if not company.external_report_layout_id:
+            company.external_report_layout_id = self.env.ref("web.external_layout_standard")
+        if not company.vat:
+            _logger.warning("Kora: la compañía no tiene NIF. Ponlo en Kora > Configuración > Ajustes > Facturación: "
+                            "es obligatorio en las facturas")
         journal = self.env["account.journal"].sudo().search(
             [("type", "=", "sale"), ("company_id", "=", company.id)], limit=1)
         if not journal or journal.code == "FAC":

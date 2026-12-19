@@ -51,6 +51,8 @@
     </data>
 
     <function model="res.company" name="_kora_setup_currency"/>
+    <!-- Compañía lista para facturar (nombre, país y prefijo FAC). Los datos fiscales, en Kora > Configuración > Ajustes -->
+    <function model="res.company" name="_kora_setup_invoicing"/>
 
     <!-- Tallas: muestra la pestaña "Atributos y variantes" del producto para poder añadir tallas desde Odoo -->
     <function model="res.groups" name="write"
