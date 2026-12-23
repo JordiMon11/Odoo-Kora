@@ -13,6 +13,7 @@ class ResConfigSettings(models.TransientModel):
     kora_facebook_app_id = fields.Char("ID de la app de Facebook", config_parameter="kora.facebook_app_id")
     kora_facebook_app_secret = fields.Char("Clave secreta de la app de Facebook", config_parameter="kora.facebook_app_secret")
     kora_stripe_state = fields.Char("Estado de Stripe", compute="_compute_kora_stripe_state")
+    kora_test_email = fields.Char("Enviar a", default=lambda self: self.env.user.email)
 
     # Datos fiscales del emisor de las facturas (son los de la compañía de Odoo)
     kora_company_name = fields.Char("Razón social", related="company_id.name", readonly=False)
@@ -36,6 +37,18 @@ class ResConfigSettings(models.TransientModel):
             return {"type": "ir.actions.client", "tag": "display_notification", "params": {
                 "type": "warning", "message": "Todavía no hay ningún pedido de la tienda para ver su factura."}}
         return self.env.ref("kora_api.action_report_kora_invoice").report_action(order, config=False)
+
+    def action_kora_send_test_mails(self):
+        """Envía todos los correos de la tienda, con datos de ejemplo, para revisar el diseño."""
+        self.ensure_one()
+        result = self.env["kora.mail.layout"].kora_send_test_mails(self.kora_test_email)
+        if result["errors"]:
+            params = {"type": "danger", "sticky": True, "message": "No se han podido enviar %s correos: %s" % (
+                len(result["errors"]), result["errors"][0])}
+        else:
+            params = {"type": "success", "message": "Enviados %s correos de prueba a %s." % (
+                result["sent"], self.kora_test_email)}
+        return {"type": "ir.actions.client", "tag": "display_notification", "params": params}
 
     def action_kora_open_stripe(self):
         provider = self.env.ref("payment.payment_provider_stripe")

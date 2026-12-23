@@ -17,6 +17,12 @@
                                 <div class="row"><label for="kora_mail_from" class="col-lg-4 o_light_label"/><field name="kora_mail_from" placeholder="KORA &lt;koramailhelp@gmail.com&gt;"/></div>
                             </div>
                         </setting>
+                        <setting string="Correos de prueba" help="Envía todos los correos de la tienda (código, contraseña, pedido, estados del envío y respuesta de contacto) con datos de ejemplo. No se guarda ningún pedido ni cliente.">
+                            <div class="content-group">
+                                <div class="row mt8"><label for="kora_test_email" class="col-lg-4 o_light_label"/><field name="kora_test_email" placeholder="tu@correo.com"/></div>
+                            </div>
+                            <button name="action_kora_send_test_mails" type="object" string="Enviar correos de prueba" icon="fa-envelope-o" class="btn-link"/>
+                        </setting>
                     </block>
                     <block title="Facturación" name="kora_invoicing">
                         <div class="col-12 px-4 mb-2" invisible="kora_company_vat and kora_company_street and kora_company_city">

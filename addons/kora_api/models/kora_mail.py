@@ -3,7 +3,8 @@
 import logging
 import re
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 from odoo.tools import html2plaintext
 from odoo.tools.misc import file_open
 
@@ -37,6 +38,78 @@ class KoraMailLayout(models.AbstractModel):
             "shop_url": (params.get_param("kora.frontend_url") or "").rstrip("/"),
             "year": fields.Date.context_today(self).year,
         }
+
+    @api.model
+    def kora_send_test_mails(self, email_to):
+        """Envía a ``email_to`` todos los correos de la tienda con datos de ejemplo.
+
+        Sirve para revisar el diseño en un buzón real. El cliente, los productos, el pedido y el
+        mensaje de ejemplo se crean dentro de un punto de guardado que se deshace al terminar,
+        así que en la base de datos no queda nada. Devuelve el número de correos enviados y los
+        errores de envío.
+        """
+        email_to = (email_to or "").strip()
+        if not email_to:
+            raise UserError(_("Escribe la dirección a la que enviar los correos de prueba."))
+        env = self.env(su=True)
+        with env.cr.savepoint() as savepoint:
+            mails = self._kora_test_mails(env, email_to)
+            mails.send(raise_exception=False)
+            failed = mails.exists().filtered(lambda m: m.state == "exception")
+            result = {
+                "sent": len(mails) - len(failed),
+                "errors": [m.failure_reason or _("Error desconocido") for m in failed],
+            }
+            savepoint.rollback()
+        return result
+
+    @api.model
+    def _kora_test_mails(self, env, email_to):
+        """Crea los datos de ejemplo y un correo de cada plantilla (sin enviarlos)."""
+        user = env["res.users"].kora_create_customer("Ana García", "ana_prueba", "ana.prueba@kora.invalid")
+        products = []
+        for name, price, size in (("Zapatilla Nube Blanca", 79.95, "40"), ("Sudadera Oversize Lila", 49.90, "M")):
+            product = env["product.template"].create({"name": name, "type": "consu", "list_price": price})
+            product.kora_set_sizes([{"size": size, "stock": 5}])
+            products.append(product)
+        order = env["sale.order"].create({
+            "partner_id": user.partner_id.id,
+            "kora_user_id": user.id,
+            "kora_shipping_address": "Calle Mayor 12, 2º B, 08001 Barcelona",
+            "order_line": [
+                fields.Command.create({"product_id": products[0].product_variant_id.id, "product_uom_qty": 1,
+                                       "price_unit": 79.95, "tax_ids": [fields.Command.clear()]}),
+                fields.Command.create({"product_id": products[1].product_variant_id.id, "product_uom_qty": 2,
+                                       "price_unit": 49.90, "tax_ids": [fields.Command.clear()]}),
+            ],
+        })
+        order.name = "KOR-PRUEBA"
+        code = env["kora.two.factor.code"].kora_generate(user.login)
+        token = env["kora.password.reset.token"].create({"user_id": user.id})
+        report = env["kora.contact.report"].create({
+            "name": "Ana García",
+            "email": user.login,
+            "subject": "Cambio de talla",
+            "message": "Hola, compré unas zapatillas en la talla 40 y me quedan pequeñas.\n¿Puedo cambiarlas por una 41?",
+            "admin_reply": "Hola Ana:\n\nClaro que sí. Puedes devolverlas en los próximos 30 días desde tu área "
+                           "de cliente y te enviamos la talla 41 sin coste.\n\nUn saludo.",
+        })
+        # Solo a la dirección de prueba, nunca al cliente de ejemplo
+        values = {"email_to": email_to, "recipient_ids": [fields.Command.clear()]}
+        Mail = env["mail.mail"]
+
+        def build(xmlid, record):
+            return Mail.browse(env.ref(xmlid).send_mail(record.id, email_values=values))
+
+        mails = build("kora_api.mail_template_two_factor", code)
+        mails |= build("kora_api.mail_template_password_reset", token)
+        mails |= build("kora_api.mail_template_password_changed", user)
+        mails |= build("kora_api.mail_template_order_confirmation", order)
+        for status in ("PENDING", "SHIPPED", "IN_TRANSIT", "DELIVERED"):
+            order.kora_status = status
+            mails |= build("kora_api.mail_template_order_status", order)
+        mails |= build("kora_api.mail_template_contact_reply", report)
+        return mails
 
 
 class IrMailServer(models.Model):

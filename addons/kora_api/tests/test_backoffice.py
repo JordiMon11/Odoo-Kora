@@ -1,3 +1,5 @@
+from unittest.mock import MagicMock, patch
+
 from odoo.tests import tagged
 
 from .common import KoraApiCase
@@ -98,3 +100,27 @@ class TestBackoffice(KoraApiCase):
         self.assertIn("46001 Valencia", info["address"])
         action = settings.action_kora_preview_invoice()
         self.assertEqual(action.get("report_name"), "kora_api.report_kora_invoice", action)
+
+    def test_send_test_mails(self):
+        """El botón de los ajustes manda todos los correos a la dirección de prueba y no guarda nada."""
+        sent = []
+        server = type(self.env["ir.mail_server"])
+
+        def capture(_server, message, *args, **kwargs):
+            sent.append(message)
+            return message["Message-Id"]
+
+        with patch.object(server, "_disable_send", lambda _self: False), \
+                patch.object(server, "_connect__", lambda *a, **k: MagicMock()), \
+                patch.object(server, "send_email", capture):
+            settings = self.env["res.config.settings"].create({"kora_test_email": "revisa@demo.test"})
+            action = settings.action_kora_send_test_mails()
+        self.assertEqual(action["params"]["type"], "success", action)
+        self.assertEqual(len(sent), 9)
+        self.assertEqual({m["To"] for m in sent}, {"revisa@demo.test"})
+        subjects = " | ".join(str(m["Subject"]) for m in sent)
+        for text in ("Tu código de verificación", "Restablece tu contraseña", "Pedido confirmado KOR-PRUEBA",
+                     "Re: Cambio de talla"):
+            self.assertIn(text, subjects)
+        self.assertFalse(self.env["sale.order"].search([("name", "=", "KOR-PRUEBA")]))
+        self.assertFalse(self.env["res.users"].search([("login", "=", "ana.prueba@kora.invalid")]))

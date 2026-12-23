@@ -271,6 +271,7 @@ Todos los correos comparten el mismo diseño: la marca KORA arriba, una tarjeta 
 - **Iconos en vez de emojis.** Los iconos son imágenes que viajan **dentro del propio correo**, así que se ven en Gmail, Outlook o el móvil sin pulsar "mostrar imágenes" y aunque Odoo no esté publicado en Internet.
 - **Versión de texto.** Cada correo lleva también una versión en texto plano, para los programas de correo que no muestran HTML.
 - El remitente y el correo de ayuda se configuran en **Ajustes > Kora**. Los textos se pueden cambiar en Odoo: **Ajustes > Técnico > Plantillas de correo** (las que empiezan por "Kora:").
+- **Correos de prueba.** En **Ajustes > Kora > Correos de prueba** se escribe una dirección y el botón **Enviar correos de prueba** manda los 9 correos de la tienda con datos de ejemplo: código de verificación, restablecer contraseña, contraseña actualizada, pedido confirmado (con la factura en PDF), los cuatro estados del envío y la respuesta a un mensaje de contacto. El cliente, el pedido y los productos de ejemplo no se guardan.
 
 ![Correo de pedido confirmado](../img/correo-pedido.png)
 

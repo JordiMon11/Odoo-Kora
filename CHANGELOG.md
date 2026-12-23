@@ -2,6 +2,12 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí.
 
+## [4.8.0] - 2026-12-23
+
+### Añadido
+
+- Botón **Enviar correos de prueba** en **Kora > Configuración > Ajustes**: manda a la dirección que se escriba los 9 correos de la tienda con datos de ejemplo, para revisar el diseño en un buzón real. Los datos de ejemplo no se guardan.
+
 ## [4.7.0] - 2026-12-19
 
 ### Cambiado
