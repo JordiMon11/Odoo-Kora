@@ -5,6 +5,7 @@ import re
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from odoo.tools import config
 from odoo.tools import html2plaintext
 from odoo.tools.misc import file_open
 
@@ -57,11 +58,20 @@ class KoraMailLayout(models.AbstractModel):
             mails.send(raise_exception=False)
             failed = mails.exists().filtered(lambda m: m.state == "exception")
             result = {
+                "server": self._kora_smtp_description(),
                 "sent": len(mails) - len(failed),
                 "errors": [m.failure_reason or _("Error desconocido") for m in failed],
             }
             savepoint.rollback()
         return result
+
+    @api.model
+    def _kora_smtp_description(self):
+        """Servidor por el que sale el correo: el de Ajustes > Técnico o, si no hay, el del .env (SMTP_*)."""
+        server = self.env["ir.mail_server"].sudo().search([], order="sequence", limit=1)
+        if server:
+            return "%s:%s" % (server.smtp_host, server.smtp_port)
+        return "%s:%s" % (config.get("smtp_server") or "localhost", config.get("smtp_port") or 25)
 
     @api.model
     def _kora_test_mails(self, env, email_to):
