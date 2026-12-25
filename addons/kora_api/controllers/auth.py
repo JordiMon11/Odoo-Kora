@@ -11,12 +11,15 @@ from ..tools import images as image_tools
 from ..tools import oauth
 from .serializers import user_data
 from .utils import (
-    KoraApiError, get_config, get_json_body, issue_token, json_error, json_response, kora_route, rate_limit,
+    KoraApiError, get_config, get_json_body, issue_purpose_token, issue_token, json_error, json_response, kora_route,
+    rate_limit, read_purpose_token,
 )
 
 _logger = logging.getLogger(__name__)
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+TWO_FACTOR_CHALLENGE_SECONDS = 15 * 60     # tiempo para meter el código tras la contraseña
+TRUSTED_DEVICE_SECONDS = 30 * 24 * 60 * 60  # «Recuérdame»: 30 días sin pedir el código
 
 
 def _users():
@@ -59,16 +62,42 @@ class KoraAuthController(http.Controller):
         if _users().kora_username_exists(username):
             raise KoraApiError(409, "El nombre de usuario ya está en uso")
         user = _users().kora_create_customer(name, username, email, body.get("password"))
-        return json_response(user_data(user))
+        # Acaba de crear la cuenta con su contraseña: entra directamente
+        return json_response({**user_data(user), "token": issue_token(user)})
 
     @kora_route("/auth/login", ["POST"])
     def login(self):
+        """Primer paso del inicio de sesión: la contraseña.
+
+        Si el dispositivo es de confianza (lo marcó «Recuérdame» y Odoo lo firmó) entra
+        directamente. Si no, Odoo envía el código por correo y devuelve un «challenge»: sin
+        él y sin el código no se consigue la sesión (la verificación en dos pasos la exige Odoo,
+        no la web).
+        """
         body = get_json_body()
         rate_limit("login", body.get("email"))
         user = _users().kora_find_by_email(body.get("email"))
         if not user or not user.active or not user.kora_check_password(body.get("password")):
             raise KoraApiError(401, "Credenciales incorrectas")
-        return json_response({"token": issue_token(user)})
+        if read_purpose_token("trusted", body.get("trustedDevice")) == user:
+            return json_response({"token": issue_token(user)})
+        rate_limit("2fa_send", user.login)
+        self._send_two_factor_code(user)
+        return json_response({
+            "twoFactorRequired": True,
+            "challenge": issue_purpose_token("2fa", user, TWO_FACTOR_CHALLENGE_SECONDS),
+        })
+
+    @staticmethod
+    def _send_two_factor_code(user):
+        code = request.env["kora.two.factor.code"].kora_generate(user.login)
+        template = request.env.ref("kora_api.mail_template_two_factor").sudo()
+        mail = request.env["mail.mail"].sudo().browse(template.send_mail(code.id))
+        try:
+            mail.send(raise_exception=True)
+        except Exception:
+            _logger.exception("No se pudo enviar el código 2FA")
+            raise KoraApiError(503, "No se pudo enviar el código. Comprueba la configuración del correo.")
 
     @kora_route("/auth/oauth-login", ["POST"])
     def oauth_login(self):
@@ -121,24 +150,28 @@ class KoraAuthController(http.Controller):
             raise KoraApiError(401, "Contraseña actual incorrecta")
         _users().kora_validate_password(body.get("newPassword"))
         user.password = body["newPassword"]
+        # Se cierran las demás sesiones; esta sigue con el token nuevo
+        user.kora_close_sessions()
         request.env.ref("kora_api.mail_template_password_changed").sudo().send_mail(user.id, force_send=True)
-        return json_response()
+        return json_response({"token": issue_token(user)})
 
     @kora_route("/auth/forgot-password", ["POST"])
     def forgot_password(self):
         email = get_json_body().get("email")
         rate_limit("forgot_password", email)
         user = _users().kora_find_by_email(email)
+        # Siempre la misma respuesta: no se revela si el correo tiene cuenta
         if user and user.active:
-            token = request.env["kora.password.reset.token"].sudo().create({"user_id": user.id})
-            request.env.ref("kora_api.mail_template_password_reset").sudo().send_mail(token.id, force_send=True)
+            record, token = request.env["kora.password.reset.token"].kora_issue(user)
+            request.env.ref("kora_api.mail_template_password_reset").sudo().with_context(
+                kora_reset_token=token).send_mail(record.id, force_send=True)
         return json_response()
 
     @kora_route("/auth/reset-password", ["POST"])
     def reset_password(self):
         body = get_json_body()
-        Token = request.env["kora.password.reset.token"].sudo()
-        token = Token.search([("token", "=", body.get("token") or "")], limit=1)
+        rate_limit("reset_password")
+        token = request.env["kora.password.reset.token"].kora_find(body.get("token"))
         if not token:
             raise KoraApiError(400, "Token inválido")
         if token.used:
@@ -146,39 +179,40 @@ class KoraAuthController(http.Controller):
         if token.expires_at < fields.Datetime.now():
             raise KoraApiError(400, "El token ha expirado")
         _users().kora_validate_password(body.get("newPassword"))
-        token.user_id.password = body["newPassword"]
+        user = token.user_id
+        user.password = body["newPassword"]
         token.used = True
-        request.env.ref("kora_api.mail_template_password_changed").sudo().send_mail(token.user_id.id, force_send=True)
+        # Fuera todas las sesiones y dispositivos de confianza: si alguien tenía la contraseña, ya no entra
+        user.kora_close_sessions()
+        request.env.ref("kora_api.mail_template_password_changed").sudo().send_mail(user.id, force_send=True)
         return json_response()
 
     @kora_route(["/auth/2fa/send", "/auth/2fa/resend"], ["POST"])
     def two_factor_send(self):
-        email = _require_email(get_json_body())
-        rate_limit("2fa_send", email)
-        if not _users().kora_find_by_email(email):
-            raise KoraApiError(404, "Usuario no encontrado")
-        code = request.env["kora.two.factor.code"].kora_generate(email)
-        template = request.env.ref("kora_api.mail_template_two_factor").sudo()
-        mail = request.env["mail.mail"].sudo().browse(template.send_mail(code.id))
-        try:
-            mail.send(raise_exception=True)
-        except Exception:
-            _logger.exception("No se pudo enviar el código 2FA")
-            raise KoraApiError(503, "No se pudo enviar el código. Comprueba la configuración del correo.")
+        """Reenvía el código. Exige el «challenge» del login: sin la contraseña no se piden códigos."""
+        user = read_purpose_token("2fa", get_json_body().get("challenge"))
+        if not user:
+            raise KoraApiError(401, "Vuelve a iniciar sesión")
+        rate_limit("2fa_send", user.login)
+        self._send_two_factor_code(user)
         return json_response({"message": "Código enviado"})
 
     @kora_route("/auth/2fa/verify", ["POST"])
     def two_factor_verify(self):
+        """Segundo paso: el código del correo. Devuelve la sesión y, con «Recuérdame», el
+        dispositivo de confianza (firmado por Odoo, 30 días)."""
         body = get_json_body()
-        email = (body.get("email") or "").strip().lower()
-        rate_limit("2fa_verify", email)
-        if not request.env["kora.two.factor.code"].kora_validate(email, body.get("code")):
+        user = read_purpose_token("2fa", body.get("challenge"))
+        if not user:
+            raise KoraApiError(401, "Vuelve a iniciar sesión")
+        rate_limit("2fa_verify", user.login)
+        if not request.env["kora.two.factor.code"].kora_validate(user.login, body.get("code")):
             # Sin excepción: así se guarda el intento fallido (tras 5 el código caduca)
             return json_error("Código inválido o expirado", 401)
-        user = _users().kora_find_by_email(email)
-        if not user:
-            raise KoraApiError(404, "Usuario no encontrado")
-        return json_response({"token": issue_token(user)})
+        result = {"token": issue_token(user)}
+        if body.get("rememberMe"):
+            result["trustedDevice"] = issue_purpose_token("trusted", user, TRUSTED_DEVICE_SECONDS)
+        return json_response(result)
 
 
 class KoraUsersController(http.Controller):

@@ -20,6 +20,8 @@ class ResUsers(models.Model):
     _inherit = "res.users"
 
     kora_username = fields.Char("Usuario Kora", copy=False, index=True)
+    # Va dentro de cada token de sesión: al subirla, todas las sesiones abiertas dejan de valer
+    kora_session_version = fields.Integer("Versión de sesión Kora", default=0, copy=False)
     kora_role = fields.Selection(
         [("user", "Usuario"), ("admin", "Administrador")],
         string="Rol Kora",
@@ -105,6 +107,11 @@ class ResUsers(models.Model):
             "password": password or secrets.token_urlsafe(32),
             "group_ids": [fields.Command.set([self.env.ref("base.group_portal").id])],
         })
+
+    def kora_close_sessions(self):
+        """Cierra todas las sesiones de la web (y los dispositivos de confianza) del usuario."""
+        for user in self.sudo():
+            user.kora_session_version += 1
 
     def kora_check_password(self, password):
         """Devuelve True si la contraseña es la del usuario."""

@@ -1,5 +1,5 @@
+import hashlib
 import secrets
-import uuid
 from datetime import timedelta
 
 from odoo import api, fields, models
@@ -50,18 +50,42 @@ class KoraTwoFactorCode(models.Model):
 
 
 class KoraPasswordResetToken(models.Model):
+    """Enlace para restablecer la contraseña.
+
+    El token solo viaja en el correo: en la base de datos se guarda su huella (SHA-256), así
+    que quien lea la base de datos no puede usar los enlaces. Cada petición nueva anula las
+    anteriores del mismo usuario.
+    """
+
     _name = "kora.password.reset.token"
     _description = "Token de restablecimiento de contraseña"
 
-    token = fields.Char(required=True, index=True, default=lambda self: str(uuid.uuid4()))
+    token_hash = fields.Char(required=True, index=True)
     user_id = fields.Many2one("res.users", required=True, ondelete="cascade")
     expires_at = fields.Datetime(required=True,
                                  default=lambda self: fields.Datetime.now() + timedelta(minutes=RESET_TOKEN_MINUTES))
     used = fields.Boolean(default=False)
 
-    _token_unique = models.Constraint("UNIQUE(token)", "El token debe ser único.")
+    _token_hash_unique = models.Constraint("UNIQUE(token_hash)", "El token debe ser único.")
 
-    def kora_reset_link(self):
+    @staticmethod
+    def _kora_hash(token):
+        return hashlib.sha256((token or "").encode()).hexdigest()
+
+    @api.model
+    def kora_issue(self, user):
+        """Anula los enlaces anteriores del usuario y crea uno nuevo. Devuelve (registro, token)."""
+        self.sudo().search([("user_id", "=", user.id), ("used", "=", False)]).write({"used": True})
+        token = secrets.token_urlsafe(32)
+        return self.sudo().create({"user_id": user.id, "token_hash": self._kora_hash(token)}), token
+
+    @api.model
+    def kora_find(self, token):
+        if not token:
+            return self.browse()
+        return self.sudo().search([("token_hash", "=", self._kora_hash(token))], limit=1)
+
+    def kora_reset_link(self, token):
         self.ensure_one()
         base = self.env["ir.config_parameter"].sudo().get_param("kora.frontend_url", "")
-        return f"{base.rstrip('/')}/reset-password?token={self.token}"
+        return f"{base.rstrip('/')}/reset-password?token={token}"

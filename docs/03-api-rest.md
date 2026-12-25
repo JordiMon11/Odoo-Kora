@@ -18,7 +18,7 @@ La API Kora usa **JWT HS256** con los mismos claims que Spring:
 { "sub": "ana@example.com", "id": 7, "name": "Ana", "username": "ana", "role": "USER", "iat": 1764800000, "exp": 1764886400 }
 ```
 
-- Se obtiene con `/auth/login`, `/auth/oauth-login` o `/auth/2fa/verify`.
+- Se obtiene con `/auth/2fa/verify` (tras `/auth/login`), `/auth/oauth-login`, `/auth/register` o, en un dispositivo de confianza, directamente con `/auth/login`.
 - Caduca a las 24 h.
 - Se envía en la cabecera `Authorization: Bearer <token>`.
 - Se firma con `KORA_JWT_SECRET` (parámetro `kora.jwt_secret`).
@@ -64,15 +64,14 @@ CORS: se permite el origen `KORA_FRONTEND_URL`, con credenciales, para todos los
 |---|---|---|---|---|
 | POST | `/auth/check-email` | Público | `{email}` | `{nextStep: "LOGIN" \| "REGISTER"}` |
 | POST | `/auth/check-username` | Público | `{username}` | `true` / `false` (disponible) |
-| POST | `/auth/register` | Público | `{name, username, email, password}` | Usuario |
-| POST | `/auth/login` | Público | `{email, password}` | `{token}` |
+| POST | `/auth/register` | Público | `{name, username, email, password}` | Usuario y `token` (entra directamente) |
+| POST | `/auth/login` | Público | `{email, password, trustedDevice?}` | `{token}` si el dispositivo es de confianza; si no, envía el código y devuelve `{twoFactorRequired: true, challenge}` |
 | POST | `/auth/oauth-login` | Público (+ `X-Kora-OAuth-Secret` si se define) | `{provider: "google" \| "facebook", accessToken}` | `{token}` |
-| POST | `/auth/change-password` | Usuario | `{currentPassword, newPassword}` | vacío |
+| POST | `/auth/change-password` | Usuario | `{currentPassword, newPassword}` | `{token}` nuevo (las demás sesiones se cierran) |
 | POST | `/auth/forgot-password` | Público | `{email}` | vacío (siempre 200) |
-| POST | `/auth/reset-password` | Público | `{token, newPassword}` | vacío |
-| POST | `/auth/2fa/send` | Público | `{email}` | `{message}` |
-| POST | `/auth/2fa/resend` | Público | `{email}` | `{message}` |
-| POST | `/auth/2fa/verify` | Público | `{email, code}` | `{token}` |
+| POST | `/auth/reset-password` | Público | `{token, newPassword}` | vacío (cierra todas las sesiones) |
+| POST | `/auth/2fa/send`, `/auth/2fa/resend` | Con `challenge` | `{challenge}` | `{message}` (reenvía el código) |
+| POST | `/auth/2fa/verify` | Con `challenge` | `{challenge, code, rememberMe?}` | `{token}` y, con `rememberMe`, `trustedDevice` (30 días) |
 | GET | `/users/me` | Usuario | | Usuario |
 | PUT | `/users/me` | Usuario | `{name, username, email, address, photoURL}` (todos opcionales). Si `photoURL` es una URL externa, Odoo descarga la foto y la guarda | Usuario |
 | POST | `/users/me/photo` | Usuario | `multipart/form-data`, campo `file` (imagen, máx. 10 MB) | Usuario |
@@ -82,8 +81,11 @@ Reglas:
 
 - Contraseña: mínimo 8 caracteres, una mayúscula, una minúscula, un número y un símbolo.
 - Nombre de usuario: 3-20 caracteres `a-z`, `0-9`, `_`.
-- Código 2FA: 6 dígitos, válido 10 minutos, un solo uso.
-- Enlace de restablecer contraseña: `KORA_FRONTEND_URL/reset-password?token=...`, válido 30 minutos, un solo uso.
+- **Verificación en dos pasos (la exige Odoo):** `/auth/login` con la contraseña correcta no da la sesión: envía el código por correo y devuelve un `challenge` firmado (15 minutos). La sesión solo sale de `/auth/2fa/verify` con ese `challenge` y el código. Sin `challenge` (es decir, sin la contraseña) no se pueden pedir ni probar códigos. El `challenge` no sirve como token de sesión.
+- Código 2FA: 6 dígitos, válido 10 minutos, un solo uso; se anula tras 5 fallos.
+- **Dispositivo de confianza («Recuérdame»):** `trustedDevice` lo firma Odoo para esa cuenta (30 días). Solo vale con la contraseña correcta de esa misma cuenta y se anula al cambiar o restablecer la contraseña.
+- **Sesiones:** el token lleva la versión de sesión del usuario (`sv`). Cambiar o restablecer la contraseña la sube y todas las sesiones anteriores dan `401`.
+- Enlace de restablecer contraseña: `KORA_FRONTEND_URL/reset-password?token=...`, válido 30 minutos y de un solo uso. Odoo solo guarda su huella (SHA-256), no el enlace; pedir uno nuevo anula los anteriores. `/auth/forgot-password` responde igual exista o no la cuenta.
 - Login con Google o Facebook: la web envía el *access token* que le da Google o Facebook. Odoo lo comprueba con ellos (Google: que el token sea para `GOOGLE_CLIENT_ID` y el email esté verificado; Facebook: que el token sea de la app `FACEBOOK_APP_ID`) y saca el email de su respuesta, nunca de la web. Token falso o de otra app: `401`. Proveedor sin configurar: `503`. Si el usuario no existe se crea; si no tiene foto, se guarda en Odoo la de Google o Facebook.
 - Fotos de perfil: se guardan en Odoo (en el contacto del usuario). `photoUrl` es `KORA_PUBLIC_URL/users/{id}/photo?v=...`.
 
@@ -248,8 +250,12 @@ curl -X POST http://localhost:8069/json/2/product.template/search_read \
 
 ```bash
 API=http://localhost:8069
-TOKEN=$(curl -s -X POST $API/auth/login -H "Content-Type: application/json" \
-  -d '{"email":"ana@example.com","password":"Secreta1!"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
+# 1) Contraseña: Odoo envía el código por correo y devuelve el challenge
+CHALLENGE=$(curl -s -X POST $API/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"ana@example.com","password":"Secreta1!"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['challenge'])")
+# 2) Código del correo (en desarrollo, en Mailpit: http://localhost:8025)
+TOKEN=$(curl -s -X POST $API/auth/2fa/verify -H "Content-Type: application/json" \
+  -d "{\"challenge\":\"$CHALLENGE\",\"code\":\"123456\"}" | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
 
 BAG=$(curl -s -X POST $API/bag/me -H "Authorization: Bearer $TOKEN" | python3 -c "import sys,json;print(json.load(sys.stdin)['id'])")
 

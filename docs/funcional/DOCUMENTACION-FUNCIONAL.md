@@ -239,7 +239,7 @@ Detalles:
 
 | Forma | Cómo funciona |
 |---|---|
-| Email y contraseña | El cliente escribe su email y su contraseña. Después recibe por correo un **código de 6 cifras** (verificación en dos pasos, 2FA) y lo escribe en la web |
+| Email y contraseña | El cliente escribe su email y su contraseña. Después recibe por correo un **código de 6 cifras** (verificación en dos pasos, 2FA) y lo escribe en la web. Si marca **Recuérdame**, ese dispositivo no vuelve a pedir el código durante 30 días |
 | Google | Pulsa "Continuar con Google", elige su cuenta y vuelve a la tienda ya dentro |
 | Facebook | Igual que Google, con su cuenta de Facebook |
 
@@ -254,10 +254,25 @@ Así nadie puede entrar con la cuenta de otro, aunque conozca su email. Antes (c
 
 Para que funcione hay que dar de alta la tienda en Google y en Facebook y poner los mismos identificadores en la web y en Odoo. Está explicado paso a paso en la [Guía de puesta en marcha](GUIA-PUESTA-EN-MARCHA.md).
 
-### 7.3 Otras funciones de la cuenta
+### 7.3 Seguridad de la cuenta
 
-- **Recuperar contraseña**: el cliente pide un enlace por correo, válido 30 minutos y de un solo uso.
-- **Cambiar contraseña** desde el perfil. Se avisa por correo.
+| Medida | Qué protege |
+|---|---|
+| **El código de 6 cifras lo exige Odoo** | La contraseña sola no abre la sesión: Odoo solo la da con el código que llega al correo. Aunque alguien sepa la contraseña, no entra sin acceso al correo, ni siquiera llamando a Odoo sin pasar por la web |
+| **Recuérdame firmado por Odoo** | El dispositivo de confianza es una firma de Odoo para esa cuenta, no se puede inventar. Solo vale con la contraseña correcta y caduca a los 30 días |
+| **Cierre de sesiones** | Al cambiar o restablecer la contraseña se cierran todas las sesiones abiertas y se anulan los dispositivos de confianza |
+| **Enlaces de recuperación seguros** | Odoo solo guarda la huella del enlace (no el enlace), dura 30 minutos, vale una vez y cada enlace nuevo anula los anteriores |
+| **No se revela quién tiene cuenta** al recuperar la contraseña | La respuesta es la misma exista o no el correo |
+| **Límite de intentos** | Login, códigos, recuperar y restablecer contraseña tienen límite por IP y por correo. El código se anula tras 5 fallos |
+| **Contraseñas fuertes** | Mínimo 8 caracteres con mayúscula, minúscula, número y símbolo |
+| **Sesión en cookie protegida** | La web guarda la sesión en una cookie *httpOnly* (el JavaScript de la página no puede leerla), segura con HTTPS |
+| **Google y Facebook comprobados por Odoo** | Ver el apartado 7.2 |
+| **Aviso por correo** | Cada cambio de contraseña se avisa al cliente, con un botón para recuperarla si no ha sido él |
+
+### 7.4 Otras funciones de la cuenta
+
+- **Recuperar contraseña**: el cliente pide un enlace por correo, válido 30 minutos y de un solo uso. Si pide otro, el anterior deja de valer. El correo solo lleva el botón; si no funciona, el cliente pide un enlace nuevo desde la web.
+- **Cambiar contraseña** desde el perfil. Se avisa por correo y se cierra la sesión en los demás dispositivos.
 - **Contraseñas de Spring**: los clientes que ya tenían cuenta entran con su contraseña de siempre. Odoo la reconoce y la convierte a su formato en el primer acceso, sin que el cliente note nada.
 - **Límite de intentos**: tras varios intentos fallidos de contraseña o de código, se bloquea un rato para evitar ataques. El código de 6 cifras se anula tras 5 fallos.
 - **Roles**: cada cliente es *Usuario* o *Administrador* (Kora > Clientes > Rol Kora). En la web, un administrador puede borrar cualquier reseña. Todo lo demás se gestiona en Odoo: la web no tiene panel de administración.

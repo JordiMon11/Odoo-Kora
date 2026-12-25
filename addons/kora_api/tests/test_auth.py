@@ -1,5 +1,6 @@
 import base64
 import json
+import re
 from unittest.mock import patch
 
 from odoo.tests import tagged
@@ -34,6 +35,9 @@ class TestAuth(KoraApiCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["email"], "luis@kora.test")
         self.assertEqual(response.json()["role"], "USER")
+        # Acaba de elegir su contraseña: entra sin pedir código
+        new_session = response.json()["token"]
+        self.assertEqual(self.call("GET", "/users/me", headers={"Authorization": f"Bearer {new_session}"}).status_code, 200)
 
         self.assertEqual(self.call("POST", "/auth/register", body).status_code, 409)
         weak = {**body, "email": "otro@kora.test", "username": "otro_k", "password": "123456"}
@@ -79,29 +83,87 @@ class TestAuth(KoraApiCase):
     def test_change_password(self):
         bad = self.call("POST", "/auth/change-password", {"currentPassword": "mala", "newPassword": "Nueva1!x"}, user=self.customer)
         self.assertEqual(bad.status_code, 401)
-        ok = self.call("POST", "/auth/change-password", {"currentPassword": PASSWORD, "newPassword": "Nueva1!x"}, user=self.customer)
+        old_token = self.token(self.customer)
+        ok = self.call("POST", "/auth/change-password", {"currentPassword": PASSWORD, "newPassword": "Nueva1!x"},
+                       headers={"Authorization": f"Bearer {old_token}"})
         self.assertEqual(ok.status_code, 200)
         self.assertTrue(self.customer.kora_check_password("Nueva1!x"))
+        # Las sesiones anteriores se cierran; la web sigue con el token nuevo
+        self.assertEqual(self.call("GET", "/users/me", headers={"Authorization": f"Bearer {old_token}"}).status_code, 401)
+        new_token = ok.json()["token"]
+        self.assertEqual(self.call("GET", "/users/me", headers={"Authorization": f"Bearer {new_token}"}).status_code, 200)
+
+    def _reset_token_from_mail(self):
+        mail = self.env["mail.mail"].search([("subject", "=", "Restablece tu contraseña — KORA")], order="id desc", limit=1)
+        match = re.search(r"reset-password\?token=([\w-]+)", mail.body_html)
+        self.assertTrue(match, "El correo lleva el botón con el enlace")
+        return match.group(1)
 
     def test_reset_password(self):
+        session = self.token(self.customer)
         self.assertEqual(self.call("POST", "/auth/forgot-password", {"email": "ana@kora-tests.local"}).status_code, 200)
         self.assertEqual(self.call("POST", "/auth/forgot-password", {"email": "nadie@kora.test"}).status_code, 200)
-        token = self.env["kora.password.reset.token"].search([("user_id", "=", self.customer.id)], limit=1)
-        self.assertIn(f"reset-password?token={token.token}", token.kora_reset_link())
+        first = self._reset_token_from_mail()
+        self.assertEqual(self.call("POST", "/auth/forgot-password", {"email": "ana@kora-tests.local"}).status_code, 200)
+        token = self._reset_token_from_mail()
+        # En la base de datos solo está la huella del enlace, nunca el enlace
+        records = self.env["kora.password.reset.token"].search([("user_id", "=", self.customer.id)])
+        self.assertNotIn(token, records.mapped("token_hash"))
+        self.assertEqual(self.call("POST", "/auth/reset-password", {"token": first, "newPassword": "Cambio1!x"}).status_code,
+                         400, "Pedir un enlace nuevo anula el anterior")
 
-        response = self.call("POST", "/auth/reset-password", {"token": token.token, "newPassword": "Cambio1!x"})
+        response = self.call("POST", "/auth/reset-password", {"token": token, "newPassword": "Cambio1!x"})
         self.assertEqual(response.status_code, 200)
         self.assertTrue(self.customer.kora_check_password("Cambio1!x"))
-        reused = self.call("POST", "/auth/reset-password", {"token": token.token, "newPassword": "Cambio2!x"})
+        reused = self.call("POST", "/auth/reset-password", {"token": token, "newPassword": "Cambio2!x"})
         self.assertEqual(reused.status_code, 400)
+        # Las sesiones abiertas antes del cambio ya no valen
+        self.assertEqual(self.call("GET", "/users/me", headers={"Authorization": f"Bearer {session}"}).status_code, 401)
 
-    def test_two_factor(self):
-        self.assertEqual(self.call("POST", "/auth/2fa/send", {"email": "nadie@kora.test"}).status_code, 404)
-        self.assertEqual(self.call("POST", "/auth/2fa/send", {"email": "ana@kora-tests.local"}).status_code, 200)
-        code = self.env["kora.two.factor.code"].search([("email", "=", "ana@kora-tests.local")], limit=1).code
-        self.assertEqual(self.call("POST", "/auth/2fa/verify", {"email": "ana@kora-tests.local", "code": "000000" if code != "000000" else "111111"}).status_code, 401)
-        self.assertIn("token", self.call("POST", "/auth/2fa/verify", {"email": "ana@kora-tests.local", "code": code}).json())
-        self.assertEqual(self.call("POST", "/auth/2fa/verify", {"email": "ana@kora-tests.local", "code": code}).status_code, 401)
+    def test_reset_mail_has_no_raw_link(self):
+        self.call("POST", "/auth/forgot-password", {"email": "ana@kora-tests.local"})
+        mail = self.env["mail.mail"].search([("subject", "=", "Restablece tu contraseña — KORA")], order="id desc", limit=1)
+        self.assertEqual(mail.body_html.count("reset-password?token="), 1, "El enlace solo va en el botón")
+        self.assertIn("Pide un enlace nuevo", mail.body_html)
+
+    def test_two_factor_is_required_by_odoo(self):
+        """La contraseña sola no da la sesión: hace falta el código del correo."""
+        login = self.post("/auth/login", {"email": "ana@kora-tests.local", "password": PASSWORD}).json()
+        self.assertNotIn("token", login)
+        self.assertTrue(login["twoFactorRequired"])
+        challenge = login["challenge"]
+        # El challenge no sirve como sesión
+        self.assertEqual(self.call("GET", "/users/me", headers={"Authorization": f"Bearer {challenge}"}).status_code, 401)
+        # Sin challenge no se pueden pedir ni comprobar códigos
+        self.assertEqual(self.post("/auth/2fa/send", {"email": "ana@kora-tests.local"}).status_code, 401)
+        self.assertEqual(self.post("/auth/2fa/verify", {"email": "ana@kora-tests.local", "code": "123456"}).status_code, 401)
+        self.assertEqual(self.post("/auth/2fa/resend", {"challenge": challenge}).status_code, 200)
+        code = self.last_code(self.customer)
+        wrong = "000000" if code != "000000" else "111111"
+        self.assertEqual(self.post("/auth/2fa/verify", {"challenge": challenge, "code": wrong}).status_code, 401)
+        ok = self.post("/auth/2fa/verify", {"challenge": challenge, "code": code}).json()
+        self.assertIn("token", ok)
+        self.assertNotIn("trustedDevice", ok)
+        self.assertEqual(self.post("/auth/2fa/verify", {"challenge": challenge, "code": code}).status_code, 401,
+                         "Cada código vale una sola vez")
+
+    def test_trusted_device(self):
+        """«Recuérdame»: Odoo firma el dispositivo y deja de pedir el código; se anula al cambiar la contraseña."""
+        challenge = self.post("/auth/login", {"email": "ana@kora-tests.local", "password": PASSWORD}).json()["challenge"]
+        trusted = self.post("/auth/2fa/verify", {"challenge": challenge, "code": self.last_code(self.customer),
+                                                 "rememberMe": True}).json()["trustedDevice"]
+        again = self.post("/auth/login", {"email": "ana@kora-tests.local", "password": PASSWORD, "trustedDevice": trusted}).json()
+        self.assertIn("token", again)
+        # Un dispositivo falso, o el de otra cuenta, no sirve
+        fake = self.post("/auth/login", {"email": "ana@kora-tests.local", "password": PASSWORD, "trustedDevice": "ana@kora-tests.local"}).json()
+        self.assertNotIn("token", fake)
+        other = self.post("/auth/login", {"email": "jefa@kora-tests.local", "password": PASSWORD, "trustedDevice": trusted}).json()
+        self.assertNotIn("token", other)
+        # Sin contraseña correcta no sirve de nada
+        self.assertEqual(self.post("/auth/login", {"email": "ana@kora-tests.local", "password": "mala", "trustedDevice": trusted}).status_code, 401)
+        self.customer.kora_close_sessions()
+        after = self.post("/auth/login", {"email": "ana@kora-tests.local", "password": PASSWORD, "trustedDevice": trusted}).json()
+        self.assertNotIn("token", after)
 
     # ── Google y Facebook (Odoo comprueba el token con el proveedor) ─────────
 

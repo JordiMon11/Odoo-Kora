@@ -2,6 +2,23 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí.
 
+## [5.0.0] - 2026-12-25
+
+### Seguridad
+
+- **La verificación en dos pasos la exige Odoo.** `/auth/login` ya no devuelve la sesión con la contraseña: envía el código y devuelve un `challenge` firmado. La sesión solo se obtiene con `/auth/2fa/verify` (challenge + código). Antes la pedía solo la web y se podía saltar llamando a Odoo directamente.
+- «Recuérdame»: el dispositivo de confianza lo firma Odoo (30 días). Antes la cookie guardaba solo el email y se podía falsificar.
+- Cambiar o restablecer la contraseña cierra todas las sesiones y anula los dispositivos de confianza (versión de sesión en el token).
+- Los enlaces para restablecer la contraseña se guardan como huella SHA-256; cada petición anula los anteriores; `/auth/reset-password` tiene límite de intentos.
+- `/auth/2fa/send` y `/auth/2fa/resend` exigen el `challenge`: sin la contraseña no se pueden pedir códigos.
+- Migración 19.0.5.0.0: se borran los enlaces pendientes con el formato antiguo.
+
+### Cambiado
+
+- El correo de restablecer contraseña ya no muestra el enlace en texto: si el botón no funciona, se pide un enlace nuevo desde la web.
+- El recuadro de pedido y estado del correo de seguimiento tiene el mismo margen arriba y abajo.
+- `/auth/register` devuelve también la sesión; `/auth/change-password` devuelve el token nuevo.
+
 ## [4.9.0] - 2026-12-25
 
 ### Cambiado

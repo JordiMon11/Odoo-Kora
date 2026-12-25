@@ -32,14 +32,16 @@ class KoraApiCase(HttpCase):
         data = raw if raw is not None else (json.dumps(body) if body is not None else None)
         return self.url_open(path, data=data, headers=all_headers, method=method)
 
+    def post(self, path, body):
+        return self.url_open(path, data=json.dumps(body), headers={"Content-Type": "application/json"}, method="POST")
+
+    def last_code(self, user):
+        return self.env["kora.two.factor.code"].search([("email", "=", user.login)], limit=1).code
+
     def token(self, user):
-        response = self.url_open(
-            "/auth/login",
-            data=json.dumps({"email": user.login, "password": PASSWORD}),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        return response.json()["token"]
+        """Inicia sesión como en la web: contraseña y después el código que llega por correo."""
+        challenge = self.post("/auth/login", {"email": user.login, "password": PASSWORD}).json()["challenge"]
+        return self.post("/auth/2fa/verify", {"challenge": challenge, "code": self.last_code(user)}).json()["token"]
 
     def stock_of(self, size_value):
         variant = self.product.product_variant_ids.filtered(lambda v: v.kora_size_value_id == size_value)

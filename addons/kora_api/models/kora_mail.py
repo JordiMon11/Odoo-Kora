@@ -95,7 +95,7 @@ class KoraMailLayout(models.AbstractModel):
         })
         order.name = "KOR-PRUEBA"
         code = env["kora.two.factor.code"].kora_generate(user.login)
-        token = env["kora.password.reset.token"].create({"user_id": user.id})
+        token, plain_token = env["kora.password.reset.token"].kora_issue(user)
         report = env["kora.contact.report"].create({
             "name": "Ana García",
             "email": user.login,
@@ -108,11 +108,12 @@ class KoraMailLayout(models.AbstractModel):
         values = {"email_to": email_to, "recipient_ids": [fields.Command.clear()]}
         Mail = env["mail.mail"]
 
-        def build(xmlid, record):
-            return Mail.browse(env.ref(xmlid).send_mail(record.id, email_values=values))
+        def build(xmlid, record, **context):
+            template = env.ref(xmlid).with_context(**context)
+            return Mail.browse(template.send_mail(record.id, email_values=values))
 
         mails = build("kora_api.mail_template_two_factor", code)
-        mails |= build("kora_api.mail_template_password_reset", token)
+        mails |= build("kora_api.mail_template_password_reset", token, kora_reset_token=plain_token)
         mails |= build("kora_api.mail_template_password_changed", user)
         mails |= build("kora_api.mail_template_order_confirmation", order)
         for status in ("PENDING", "SHIPPED", "IN_TRANSIT", "DELIVERED"):

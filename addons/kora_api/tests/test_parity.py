@@ -83,7 +83,7 @@ class TestParity(KoraApiCase):
         self.assertIn("step-current.png", mail.body_html)
 
     def test_two_factor_email_matches_spring(self):
-        self.call("POST", "/auth/2fa/send", {"email": self.customer.login})
+        self.post("/auth/login", {"email": self.customer.login, "password": PASSWORD})
         mail = self.env["mail.mail"].search([("subject", "=", "Tu código de verificación — KORA")], limit=1)
         self.assertIn("Verificación en dos pasos", mail.body_html)
         self.assertIn(f"© {date.today().year} KORA", mail.body_html)
@@ -92,14 +92,14 @@ class TestParity(KoraApiCase):
     # ── seguridad ───────────────────────────────────────────────────────────
 
     def test_two_factor_max_attempts(self):
-        self.call("POST", "/auth/2fa/send", {"email": self.customer.login})
-        code = self.env["kora.two.factor.code"].search([("email", "=", self.customer.login)]).code
+        challenge = self.post("/auth/login", {"email": self.customer.login, "password": PASSWORD}).json()["challenge"]
+        code = self.last_code(self.customer)
         wrong = "000000" if code != "000000" else "111111"
         for _attempt in range(5):
-            response = self.call("POST", "/auth/2fa/verify", {"email": self.customer.login, "code": wrong})
+            response = self.post("/auth/2fa/verify", {"challenge": challenge, "code": wrong})
             self.assertEqual(response.status_code, 401)
         # El código bueno ya no vale tras 5 fallos
-        response = self.call("POST", "/auth/2fa/verify", {"email": self.customer.login, "code": code})
+        response = self.post("/auth/2fa/verify", {"challenge": challenge, "code": code})
         self.assertEqual(response.status_code, 401)
 
     def test_rate_limit(self):

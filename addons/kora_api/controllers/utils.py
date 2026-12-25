@@ -81,8 +81,36 @@ def issue_token(user):
         "name": user.name,
         "username": user.kora_username,
         "role": "ADMIN" if user.kora_is_admin() else "USER",
+        "sv": user.kora_session_version,
     }
     return jwt.encode(claims, get_config("jwt_secret"))
+
+
+def issue_purpose_token(purpose, user, lifetime):
+    """Token firmado para un solo uso concreto («2fa», «trusted»...). No sirve como sesión:
+    se firma con otra clave derivada del secreto JWT."""
+    claims = {"purpose": purpose, "id": user.id, "sv": user.kora_session_version}
+    return jwt.encode(claims, _purpose_secret(purpose), lifetime=lifetime)
+
+
+def read_purpose_token(purpose, token):
+    """Devuelve el usuario de un token de propósito válido, o un recordset vacío."""
+    Users = request.env["res.users"].sudo()
+    if not token or not get_config("jwt_secret"):
+        return Users.browse()
+    try:
+        payload = jwt.decode(str(token), _purpose_secret(purpose))
+    except jwt.InvalidToken:
+        return Users.browse()
+    user = Users.browse(int(payload.get("id") or 0)).exists()
+    if (payload.get("purpose") != purpose or not user or not user.active
+            or payload.get("sv", 0) != user.kora_session_version):
+        return Users.browse()
+    return user
+
+
+def _purpose_secret(purpose):
+    return f"{get_config('jwt_secret')}:{purpose}"
 
 
 def authenticated_user(required=True):
@@ -99,9 +127,14 @@ def authenticated_user(required=True):
         payload = jwt.decode(header[7:].strip(), secret)
     except jwt.InvalidToken as exc:
         raise KoraApiError(401, str(exc)) from exc
+    if payload.get("purpose"):
+        raise KoraApiError(401, "Token no válido")
     user = request.env["res.users"].sudo().browse(int(payload.get("id") or 0)).exists()
     if not user or not user.active:
         raise KoraApiError(401, "Usuario no encontrado")
+    # Tras cambiar o restablecer la contraseña, las sesiones anteriores dejan de valer
+    if payload.get("sv", 0) != user.kora_session_version:
+        raise KoraApiError(401, "La sesión ha caducado. Vuelve a iniciar sesión.")
     return user
 
 
