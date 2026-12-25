@@ -265,7 +265,10 @@ Para que funcione hay que dar de alta la tienda en Google y en Facebook y poner 
 | **No se revela quién tiene cuenta** al recuperar la contraseña | La respuesta es la misma exista o no el correo |
 | **Límite de intentos** | Login, códigos, recuperar y restablecer contraseña tienen límite por IP y por correo. El código se anula tras 5 fallos |
 | **Contraseñas fuertes** | Mínimo 8 caracteres con mayúscula, minúscula, número y símbolo |
-| **Sesión en cookie protegida** | La web guarda la sesión en una cookie *httpOnly* (el JavaScript de la página no puede leerla), segura con HTTPS |
+| **La página nunca ve la sesión** | El token de Odoo, el «Recuérdame» y el paso intermedio del código se guardan en cookies *httpOnly* que pone el servidor de la web: el JavaScript de la página (y cualquier script inyectado) no puede leerlos. Con HTTPS solo viajan cifradas |
+| **Cerrar sesión de verdad** | Al cerrar sesión, Odoo anula ese token: aunque alguien lo hubiera copiado, deja de servir al momento |
+| **Protección contra otras webs** | Las cookies son *SameSite* y la web rechaza (403) cualquier petición que venga de otra web. Tampoco se puede meter la tienda en un marco de otra página ni se envían las direcciones a otras webs |
+| **Enlace de recuperación fuera del historial** | Al abrir el enlace del correo, el código desaparece de la barra de direcciones |
 | **Google y Facebook comprobados por Odoo** | Ver el apartado 7.2 |
 | **Aviso por correo** | Cada cambio de contraseña se avisa al cliente, con un botón para recuperarla si no ha sido él |
 

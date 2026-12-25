@@ -11,6 +11,7 @@ LIMITS = {
     "2fa_send": (5, 15),
     "2fa_verify": (10, 15),
     "forgot_password": (5, 60),
+    "reset_password": (10, 15),
 }
 KEEP_HOURS = 24
 

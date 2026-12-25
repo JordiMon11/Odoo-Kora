@@ -68,6 +68,7 @@ CORS: se permite el origen `KORA_FRONTEND_URL`, con credenciales, para todos los
 | POST | `/auth/login` | Público | `{email, password, trustedDevice?}` | `{token}` si el dispositivo es de confianza; si no, envía el código y devuelve `{twoFactorRequired: true, challenge}` |
 | POST | `/auth/oauth-login` | Público (+ `X-Kora-OAuth-Secret` si se define) | `{provider: "google" \| "facebook", accessToken}` | `{token}` |
 | POST | `/auth/change-password` | Usuario | `{currentPassword, newPassword}` | `{token}` nuevo (las demás sesiones se cierran) |
+| POST | `/auth/logout` | Usuario | `{}` | vacío. Odoo anula ese token: deja de valer al momento |
 | POST | `/auth/forgot-password` | Público | `{email}` | vacío (siempre 200) |
 | POST | `/auth/reset-password` | Público | `{token, newPassword}` | vacío (cierra todas las sesiones) |
 | POST | `/auth/2fa/send`, `/auth/2fa/resend` | Con `challenge` | `{challenge}` | `{message}` (reenvía el código) |
@@ -84,7 +85,8 @@ Reglas:
 - **Verificación en dos pasos (la exige Odoo):** `/auth/login` con la contraseña correcta no da la sesión: envía el código por correo y devuelve un `challenge` firmado (15 minutos). La sesión solo sale de `/auth/2fa/verify` con ese `challenge` y el código. Sin `challenge` (es decir, sin la contraseña) no se pueden pedir ni probar códigos. El `challenge` no sirve como token de sesión.
 - Código 2FA: 6 dígitos, válido 10 minutos, un solo uso; se anula tras 5 fallos.
 - **Dispositivo de confianza («Recuérdame»):** `trustedDevice` lo firma Odoo para esa cuenta (30 días). Solo vale con la contraseña correcta de esa misma cuenta y se anula al cambiar o restablecer la contraseña.
-- **Sesiones:** el token lleva la versión de sesión del usuario (`sv`). Cambiar o restablecer la contraseña la sube y todas las sesiones anteriores dan `401`.
+- **La web (Next.js) no deja el token en la página:** su servidor guarda `token`, `trustedDevice` y `challenge` en cookies *httpOnly* y los quita de las respuestas; la página solo recibe `{logged}`. Las peticiones que cambian algo con otro `Origin` se rechazan con `403`.
+- **Sesiones:** cada token tiene un identificador (`jti`) que `/auth/logout` revoca, y lleva la versión de sesión del usuario (`sv`). Cambiar o restablecer la contraseña la sube y todas las sesiones anteriores dan `401`.
 - Enlace de restablecer contraseña: `KORA_FRONTEND_URL/reset-password?token=...`, válido 30 minutos y de un solo uso. Odoo solo guarda su huella (SHA-256), no el enlace; pedir uno nuevo anula los anteriores. `/auth/forgot-password` responde igual exista o no la cuenta.
 - Login con Google o Facebook: la web envía el *access token* que le da Google o Facebook. Odoo lo comprueba con ellos (Google: que el token sea para `GOOGLE_CLIENT_ID` y el email esté verificado; Facebook: que el token sea de la app `FACEBOOK_APP_ID`) y saca el email de su respuesta, nunca de la web. Token falso o de otra app: `401`. Proveedor sin configurar: `503`. Si el usuario no existe se crea; si no tiene foto, se guarda en Odoo la de Google o Facebook.
 - Fotos de perfil: se guardan en Odoo (en el contacto del usuario). `photoUrl` es `KORA_PUBLIC_URL/users/{id}/photo?v=...`.

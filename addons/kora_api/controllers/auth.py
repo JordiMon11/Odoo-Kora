@@ -12,7 +12,7 @@ from ..tools import oauth
 from .serializers import user_data
 from .utils import (
     KoraApiError, get_config, get_json_body, issue_purpose_token, issue_token, json_error, json_response, kora_route,
-    rate_limit, read_purpose_token,
+    rate_limit, read_purpose_token, session_payload,
 )
 
 _logger = logging.getLogger(__name__)
@@ -154,6 +154,12 @@ class KoraAuthController(http.Controller):
         user.kora_close_sessions()
         request.env.ref("kora_api.mail_template_password_changed").sudo().send_mail(user.id, force_send=True)
         return json_response({"token": issue_token(user)})
+
+    @kora_route("/auth/logout", ["POST"], auth="user")
+    def logout(self):
+        """Cierra esta sesión: el token deja de valer aunque alguien lo hubiera copiado."""
+        request.env["kora.revoked.token"].kora_revoke(session_payload())
+        return json_response()
 
     @kora_route("/auth/forgot-password", ["POST"])
     def forgot_password(self):

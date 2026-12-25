@@ -5,6 +5,7 @@ import inspect
 import json
 import logging
 import os
+import secrets
 
 from psycopg2 import IntegrityError
 
@@ -82,6 +83,7 @@ def issue_token(user):
         "username": user.kora_username,
         "role": "ADMIN" if user.kora_is_admin() else "USER",
         "sv": user.kora_session_version,
+        "jti": secrets.token_hex(16),  # identifica esta sesión: al cerrar sesión se revoca
     }
     return jwt.encode(claims, get_config("jwt_secret"))
 
@@ -113,20 +115,27 @@ def _purpose_secret(purpose):
     return f"{get_config('jwt_secret')}:{purpose}"
 
 
-def authenticated_user(required=True):
-    """Devuelve el usuario del token Bearer, o None si no hay token y no es obligatorio."""
+def session_payload():
+    """Contenido del token Bearer de la petición, ya comprobado (firma y caducidad), o None."""
     header = request.httprequest.headers.get("Authorization", "")
     if not header.lower().startswith("bearer "):
-        if required:
-            raise KoraApiError(401, "No autenticado")
         return None
     secret = get_config("jwt_secret")
     if not secret:
         raise KoraApiError(500, "JWT no configurado en el servidor")
     try:
-        payload = jwt.decode(header[7:].strip(), secret)
+        return jwt.decode(header[7:].strip(), secret)
     except jwt.InvalidToken as exc:
         raise KoraApiError(401, str(exc)) from exc
+
+
+def authenticated_user(required=True):
+    """Devuelve el usuario del token Bearer, o None si no hay token y no es obligatorio."""
+    payload = session_payload()
+    if payload is None:
+        if required:
+            raise KoraApiError(401, "No autenticado")
+        return None
     if payload.get("purpose"):
         raise KoraApiError(401, "Token no válido")
     user = request.env["res.users"].sudo().browse(int(payload.get("id") or 0)).exists()
@@ -135,6 +144,9 @@ def authenticated_user(required=True):
     # Tras cambiar o restablecer la contraseña, las sesiones anteriores dejan de valer
     if payload.get("sv", 0) != user.kora_session_version:
         raise KoraApiError(401, "La sesión ha caducado. Vuelve a iniciar sesión.")
+    # Sesión cerrada con «Cerrar sesión»
+    if request.env["kora.revoked.token"].kora_is_revoked(payload.get("jti")):
+        raise KoraApiError(401, "La sesión está cerrada. Vuelve a iniciar sesión.")
     return user
 
 

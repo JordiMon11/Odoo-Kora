@@ -2,6 +2,15 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí.
 
+## [5.1.0] - 2026-12-25
+
+### Seguridad
+
+- `/auth/logout`: Odoo revoca el token (identificador `jti`), así un token copiado deja de valer al cerrar sesión.
+- Faltaba `reset_password` en la tabla de límites de intentos: con el límite activado, restablecer la contraseña daba error.
+- Pruebas nuevas: tokens manipulados (otro usuario, administrador, sin firma), el challenge y el dispositivo de confianza no sirven como sesión, el código de una cuenta no vale para otra, cierre de sesión.
+- Web (Frontend_Kora): el token, el «Recuérdame» y el challenge viven solo en cookies *httpOnly*; protección CSRF por origen; cabeceras contra marcos (clickjacking) y fugas de dirección; el token del enlace de recuperación se quita de la barra; el login con Google/Facebook ya no pasa el token por la página.
+
 ## [5.0.0] - 2026-12-25
 
 ### Seguridad

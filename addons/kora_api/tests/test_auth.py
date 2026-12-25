@@ -272,3 +272,58 @@ class TestAuth(KoraApiCase):
         self.assertEqual(response.status_code, 204)
         self.assertIn("PATCH", response.headers["Access-Control-Allow-Methods"])
         self.assertIn("DELETE", response.headers["Access-Control-Allow-Methods"])
+
+
+@tagged("post_install", "-at_install", "kora_api")
+class TestSessionSecurity(KoraApiCase):
+    """Que no se pueda aprovechar una sesión ajena ni saltarse los pasos del login."""
+
+    def bearer(self, token):
+        return {"Authorization": f"Bearer {token}"}
+
+    def test_logout_revokes_the_token(self):
+        token = self.token(self.customer)
+        other = self.token(self.customer)  # otra sesión (otro dispositivo)
+        self.assertEqual(self.call("GET", "/users/me", headers=self.bearer(token)).status_code, 200)
+        self.assertEqual(self.call("POST", "/auth/logout", {}, headers=self.bearer(token)).status_code, 200)
+        # Aunque alguien hubiera copiado el token, después de cerrar sesión ya no sirve
+        self.assertEqual(self.call("GET", "/users/me", headers=self.bearer(token)).status_code, 401)
+        self.assertEqual(self.call("GET", "/users/me", headers=self.bearer(other)).status_code, 200,
+                         "Cerrar sesión en un dispositivo no cierra los demás")
+
+    def test_tampered_or_foreign_tokens_are_rejected(self):
+        token = self.token(self.customer)
+        header, body, signature = token.split(".")
+        claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+        # Cambiar el usuario o el rol del token rompe la firma
+        for change in ({"id": self.admin.id}, {"role": "ADMIN"}, {"exp": claims["exp"] + 999999}):
+            forged = base64.urlsafe_b64encode(json.dumps({**claims, **change}).encode()).decode().rstrip("=")
+            response = self.call("GET", "/users/me", headers=self.bearer(f"{header}.{forged}.{signature}"))
+            self.assertEqual(response.status_code, 401, change)
+        # Sin firma («alg: none») tampoco
+        none = base64.urlsafe_b64encode(b'{"alg":"none","typ":"JWT"}').decode().rstrip("=")
+        self.assertEqual(self.call("GET", "/users/me", headers=self.bearer(f"{none}.{body}.")).status_code, 401)
+        # El challenge del primer paso y el dispositivo de confianza no sirven como sesión
+        login = self.post("/auth/login", {"email": self.customer.login, "password": PASSWORD}).json()
+        verify = self.post("/auth/2fa/verify", {"challenge": login["challenge"], "code": self.last_code(self.customer),
+                                                "rememberMe": True}).json()
+        for not_a_session in (login["challenge"], verify["trustedDevice"]):
+            self.assertEqual(self.call("GET", "/users/me", headers=self.bearer(not_a_session)).status_code, 401)
+
+    def test_challenge_of_one_user_does_not_work_for_another(self):
+        challenge = self.post("/auth/login", {"email": self.customer.login, "password": PASSWORD}).json()["challenge"]
+        self.post("/auth/login", {"email": self.admin.login, "password": PASSWORD})
+        admin_code = self.last_code(self.admin)
+        response = self.post("/auth/2fa/verify", {"challenge": challenge, "code": admin_code})
+        self.assertEqual(response.status_code, 401, "El código de otra cuenta no vale")
+
+    def test_reset_password_with_rate_limit_on(self):
+        self.env["ir.config_parameter"].sudo().set_param("kora.rate_limit", "1")
+        # Con el límite activado responde con normalidad (antes faltaba en la tabla de límites)
+        response = self.post("/auth/reset-password", {"token": "falso", "newPassword": "Cambio1!x"})
+        self.assertEqual(response.status_code, 400)
+        # Probar enlaces a ciegas se corta a los 10 intentos
+        # (en las pruebas los intentos fallidos se deshacen con la petición; aquí se cuentan directamente)
+        RateLimit = self.env["kora.rate.limit"]
+        results = [RateLimit.kora_hit("reset_password", ["ip:9.9.9.9"]) for _ in range(11)]
+        self.assertEqual(results, [True] * 10 + [False])
