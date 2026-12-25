@@ -5,6 +5,7 @@
 | Documento | Contenido |
 |---|---|
 | [Resumen del trabajo](funcional/RESUMEN-DEL-TRABAJO.md) ([Word](funcional/RESUMEN-DEL-TRABAJO.docx)) | Todo lo que se ha hecho, por qué y dónde está |
+| [Document funcional (català)](funcional/DOCUMENT-FUNCIONAL.md) ([Word](funcional/DOCUMENT-FUNCIONAL.docx)) | Document funcional del mòdul de Projecte: context, requisits, rols, casos d'ús, model de dades amb diagrama ER, wireframes, tecnologies, riscos i validació |
 | [Documentación funcional](funcional/DOCUMENTACION-FUNCIONAL.md) ([Word](funcional/DOCUMENTACION-FUNCIONAL.docx)) | Todo el proyecto explicado desde cero: piezas, compra paso a paso, fotos, login, correos, gestión en Odoo, configuración, seguridad, pruebas, qué falta y glosario |
 | [Guía de puesta en marcha](funcional/GUIA-PUESTA-EN-MARCHA.md) ([Word](funcional/GUIA-PUESTA-EN-MARCHA.docx)) | Cómo conseguir las claves de Stripe, Google, Facebook y Gmail, dónde ponerlas y cómo comprobar que todo funciona |
 
