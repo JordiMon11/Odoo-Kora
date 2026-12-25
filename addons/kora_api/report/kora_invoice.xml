@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Factura PDF de KORA, con el mismo estilo que los correos de la tienda
-    (data/mail_templates.xml): marca, franja lila, tipografía y colores.
+    Factura PDF de KORA, con el mismo estilo que los correos (opción «tarjeta suave»):
+    logo centrado, colores lila de la web y datos del Real Decreto 1619/2012.
 -->
 <odoo>
 
@@ -9,10 +9,10 @@
         <field name="name">KORA factura A4</field>
         <field name="format">A4</field>
         <field name="orientation">Portrait</field>
-        <field name="margin_top">16</field>
-        <field name="margin_bottom">18</field>
-        <field name="margin_left">16</field>
-        <field name="margin_right">16</field>
+        <field name="margin_top">14</field>
+        <field name="margin_bottom">14</field>
+        <field name="margin_left">18</field>
+        <field name="margin_right">18</field>
         <field name="header_line" eval="False"/>
         <field name="header_spacing">0</field>
         <field name="dpi">96</field>
@@ -36,148 +36,138 @@
                 <t t-set="inv" t-value="o.kora_invoice_data()"/>
                 <t t-set="issuer" t-value="o.kora_company_info()"/>
                 <t t-set="customer" t-value="o.kora_user_id.partner_id or o.partner_id"/>
-                <div class="article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
-                <div class="page" style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif; color:#4A4550;font-size:9.5pt;line-height:1.45;">
+                <div class="article kora-invoice" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id">
+                <!-- Bootstrap 5 dibuja bordes en todas las celdas en el PDF: se quitan y solo quedan los del diseño -->
+                <style>
+                    .kora-invoice table, .kora-invoice thead, .kora-invoice tbody, .kora-invoice tfoot,
+                    .kora-invoice tr, .kora-invoice th, .kora-invoice td { border: 0 none; background: transparent; }
+                    .kora-invoice table { border-collapse: collapse; }
+                </style>
+                <div class="page" style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#555555;font-size:9.5pt;line-height:1.5;">
 
-                    <!-- Franja lila superior, como en los correos -->
-                    <div style="height:5pt;background-color:#CDB4DB;border-radius:3pt;margin-bottom:22pt;"></div>
+                    <!-- Logo y marca -->
+                    <div style="text-align:center;">
+                        <img t-att-src="o.kora_invoice_logo()" alt="KORA" style="width:44pt;height:44pt;"/>
+                        <div style="margin-top:7pt;font-size:10.5pt;letter-spacing:6pt;color:#111111;">KORA</div>
+                        <div style="margin-top:2pt;font-size:6.5pt;letter-spacing:2.5pt;color:#8A7D93;">FASHION STORE</div>
+                    </div>
 
-                    <!-- Cabecera: marca, número y fecha de la factura -->
-                    <table style="width:100%;border-collapse:collapse;">
+                    <!-- Factura: número, fecha y pedido -->
+                    <div style="text-align:center;margin-top:24pt;padding-bottom:18pt;border-bottom:0.75pt solid #EFE7F4;">
+                        <div style="font-size:8pt;letter-spacing:3pt;color:#A66FC6;">FACTURA</div>
+                        <div style="margin-top:4pt;font-size:19pt;color:#111111;" t-out="inv['number']"/>
+                        <div style="margin-top:4pt;font-size:8pt;color:#8A7D93;">
+                            Fecha de expedición <t t-out="inv['date']"/>  ·  Pedido <t t-out="o.name"/> del <t t-out="inv['order_date']"/>  ·  <t t-out="'Pagada con tarjeta' if inv['paid'] else 'Pendiente de pago'"/>
+                        </div>
+                    </div>
+
+                    <!-- Emisor y cliente -->
+                    <table style="width:100%;margin-top:18pt;">
                         <tr>
-                            <td style="vertical-align:top;padding:0;">
-                                <div style="font-size:24pt;font-weight:bold;letter-spacing:8pt;color:#111111;line-height:1;">KORA</div>
-                                <div style="margin-top:5pt;font-size:7pt;letter-spacing:2.5pt;text-transform:uppercase;color:#8E8696;">Fashion Store</div>
-                            </td>
-                            <td style="vertical-align:top;text-align:right;padding:0;">
-                                <div style="font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696; color:#8A6FA3;">Factura</div>
-                                <div style="margin-top:3pt;font-size:18pt;font-weight:bold;color:#111111;line-height:1.1;" t-out="inv['number']"/>
-                                <div style="margin-top:4pt;font-size:9pt;color:#8E8696;">Fecha de expedición: <t t-out="inv['date']"/></div>
-                                <div t-if="inv['paid']" style="margin-top:8pt;">
-                                    <span style="display:inline-block;padding:3pt 9pt;border-radius:10pt;background-color:#E9F5EE;color:#2F855A;font-size:7.5pt;font-weight:bold;letter-spacing:1pt;text-transform:uppercase;">Pagada</span>
+                            <td style="width:49%;vertical-align:top;text-align:center;padding:12pt 10pt;background-color:#F9F4FD;border-radius:9pt;">
+                                <div style="font-size:7pt;letter-spacing:2pt;text-transform:uppercase;color:#8A7D93;">Emisor</div>
+                                <div style="margin-top:5pt;font-weight:bold;color:#111111;" t-out="issuer['name']"/>
+                                <div t-if="issuer['vat']" style="color:#111111;">NIF <t t-out="issuer['vat']"/></div>
+                                <div t-if="issuer['address']" t-out="' · '.join(issuer['address'])"/>
+                                <div>
+                                    <t t-out="issuer['email']"/><t t-if="issuer['phone']">  ·  <t t-out="issuer['phone']"/></t>
                                 </div>
                             </td>
-                        </tr>
-                    </table>
-
-                    <!-- Emisor, cliente y datos del pedido -->
-                    <table style="width:100%;border-collapse:separate;border-spacing:0;margin-top:24pt;background-color:#F8F6FA;border-radius:8pt;">
-                        <tr>
-                            <td style="width:35%;vertical-align:top;padding:14pt 16pt;">
-                                <div style="font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696;">Emisor</div>
-                                <div style="margin-top:5pt;font-size:10pt;font-weight:bold;color:#111111;" t-out="issuer['name']"/>
-                                <div t-if="issuer['vat']" style="color:#111111;">NIF: <t t-out="issuer['vat']"/></div>
-                                <div t-foreach="issuer['address']" t-as="part" style="color:#6B6570;" t-out="part"/>
-                                <div style="color:#6B6570;" t-out="issuer['email']"/>
-                                <div t-if="issuer['phone']" style="color:#6B6570;" t-out="issuer['phone']"/>
-                            </td>
-                            <td style="width:35%;vertical-align:top;padding:14pt 16pt;">
-                                <div style="font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696;">Cliente</div>
-                                <div style="margin-top:5pt;font-size:10pt;font-weight:bold;color:#111111;" t-out="o.kora_customer_name()"/>
-                                <div t-if="customer.vat" style="color:#111111;">NIF: <t t-out="customer.vat"/></div>
-                                <div t-if="o.kora_shipping_address" style="color:#6B6570;" t-out="o.kora_shipping_address"/>
-                                <div style="color:#6B6570;" t-out="o.kora_customer_email()"/>
-                            </td>
-                            <td style="width:30%;vertical-align:top;padding:14pt 16pt;">
-                                <div style="font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696;">Pedido</div>
-                                <table style="width:100%;border-collapse:collapse;margin-top:5pt;">
-                                    <tr><td style="padding:0 0 2pt;color:#6B6570;">Número</td><td style="padding:0 0 2pt;text-align:right;color:#111111;font-weight:bold;" t-out="o.name"/></tr>
-                                    <tr><td style="padding:0 0 2pt;color:#6B6570;">Fecha</td><td style="padding:0 0 2pt;text-align:right;color:#111111;" t-out="inv['order_date']"/></tr>
-                                    <tr><td style="padding:0 0 2pt;color:#6B6570;">Pago</td><td style="padding:0 0 2pt;text-align:right;color:#111111;" t-out="'Tarjeta' if inv['paid'] else 'Pendiente'"/></tr>
-                                    <tr><td style="padding:0;color:#6B6570;">Entrega</td><td style="padding:0;text-align:right;color:#111111;"><t t-out="o.kora_delivery_days or 7"/> días hábiles</td></tr>
-                                </table>
+                            <td style="width:2%;"></td>
+                            <td style="width:49%;vertical-align:top;text-align:center;padding:12pt 10pt;background-color:#F9F4FD;border-radius:9pt;">
+                                <div style="font-size:7pt;letter-spacing:2pt;text-transform:uppercase;color:#8A7D93;">Cliente</div>
+                                <div style="margin-top:5pt;font-weight:bold;color:#111111;" t-out="o.kora_customer_name()"/>
+                                <div t-if="customer.vat" style="color:#111111;">NIF <t t-out="customer.vat"/></div>
+                                <div t-if="o.kora_shipping_address" t-out="o.kora_shipping_address"/>
+                                <div t-out="o.kora_customer_email()"/>
                             </td>
                         </tr>
                     </table>
 
                     <!-- Conceptos: precios sin IVA -->
-                    <div style="font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696; color:#8A6FA3;margin:26pt 0 6pt;">Conceptos</div>
-                    <table style="width:100%;border-collapse:collapse;">
+                    <table style="width:100%;margin-top:22pt;">
                         <thead>
                             <tr>
-                                <th style="padding:0 0 7pt;border-bottom:1pt solid #111111;text-align:left;width:40%;font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696;">Descripción</th>
-                                <th style="padding:0 0 7pt;border-bottom:1pt solid #111111;text-align:center;width:10%;font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696;">Talla</th>
-                                <th style="padding:0 0 7pt;border-bottom:1pt solid #111111;text-align:center;width:9%;font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696;">Cant.</th>
-                                <th style="padding:0 0 7pt;border-bottom:1pt solid #111111;text-align:right;width:15%;font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696;">Precio unit.</th>
-                                <th style="padding:0 0 7pt;border-bottom:1pt solid #111111;text-align:center;width:9%;font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696;">IVA</th>
-                                <th style="padding:0 0 7pt;border-bottom:1pt solid #111111;text-align:right;width:17%;font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696;">Importe</th>
+                                <th style="padding:0 0 7pt;border-bottom:0.75pt solid #111111;font-size:7pt;letter-spacing:2pt;text-transform:uppercase;color:#8A7D93;font-weight:normal;text-align:left;width:40%;">Descripción</th>
+                                <th style="padding:0 0 7pt;border-bottom:0.75pt solid #111111;font-size:7pt;letter-spacing:2pt;text-transform:uppercase;color:#8A7D93;font-weight:normal;text-align:center;width:10%;">Talla</th>
+                                <th style="padding:0 0 7pt;border-bottom:0.75pt solid #111111;font-size:7pt;letter-spacing:2pt;text-transform:uppercase;color:#8A7D93;font-weight:normal;text-align:center;width:9%;">Cant.</th>
+                                <th style="padding:0 0 7pt;border-bottom:0.75pt solid #111111;font-size:7pt;letter-spacing:2pt;text-transform:uppercase;color:#8A7D93;font-weight:normal;text-align:right;width:15%;">Precio unit.</th>
+                                <th style="padding:0 0 7pt;border-bottom:0.75pt solid #111111;font-size:7pt;letter-spacing:2pt;text-transform:uppercase;color:#8A7D93;font-weight:normal;text-align:center;width:9%;">IVA</th>
+                                <th style="padding:0 0 7pt;border-bottom:0.75pt solid #111111;font-size:7pt;letter-spacing:2pt;text-transform:uppercase;color:#8A7D93;font-weight:normal;text-align:right;width:17%;">Importe</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr t-foreach="inv['lines']" t-as="line" style="page-break-inside:avoid;">
-                                <td style="padding:10pt 0;border-bottom:0.75pt solid #EEE9F2;font-size:10pt;font-weight:bold;color:#111111;" t-out="line['name']"/>
-                                <td style="padding:10pt 0;border-bottom:0.75pt solid #EEE9F2;text-align:center;" t-out="line['size'] or '—'"/>
-                                <td style="padding:10pt 0;border-bottom:0.75pt solid #EEE9F2;text-align:center;" t-out="line['qty']"/>
-                                <td style="padding:10pt 0;border-bottom:0.75pt solid #EEE9F2;text-align:right;" t-out="o.kora_money(line['unit'])"/>
-                                <td style="padding:10pt 0;border-bottom:0.75pt solid #EEE9F2;text-align:center;"><t t-out="inv['vat_rate']"/>%</td>
-                                <td style="padding:10pt 0;border-bottom:0.75pt solid #EEE9F2;text-align:right;font-weight:bold;color:#111111;" t-out="o.kora_money(line['amount'])"/>
+                                <td style="padding:9pt 0;border-bottom:0.75pt solid #EFE7F4;color:#111111;" t-out="line['name']"/>
+                                <td style="padding:9pt 0;border-bottom:0.75pt solid #EFE7F4;text-align:center;" t-out="line['size'] or '—'"/>
+                                <td style="padding:9pt 0;border-bottom:0.75pt solid #EFE7F4;text-align:center;" t-out="line['qty']"/>
+                                <td style="padding:9pt 0;border-bottom:0.75pt solid #EFE7F4;text-align:right;" t-out="o.kora_money(line['unit'])"/>
+                                <td style="padding:9pt 0;border-bottom:0.75pt solid #EFE7F4;text-align:center;"><t t-out="inv['vat_rate']"/>%</td>
+                                <td style="padding:9pt 0;border-bottom:0.75pt solid #EFE7F4;text-align:right;font-weight:bold;color:#111111;" t-out="o.kora_money(line['amount'])"/>
                             </tr>
                         </tbody>
                     </table>
-                    <div style="margin-top:5pt;font-size:7.5pt;color:#8E8696;">Precios unitarios e importes sin IVA.</div>
+                    <div style="margin-top:5pt;font-size:7pt;color:#A39AAA;">Precios unitarios e importes sin IVA.</div>
 
                     <!-- Totales -->
-                    <table style="width:46%;margin-left:54%;margin-top:10pt;border-collapse:collapse;page-break-inside:avoid;">
+                    <table style="width:44%;margin-left:56%;margin-top:12pt;page-break-inside:avoid;">
                         <t t-if="inv['discount']">
                             <tr>
-                                <td style="padding:4pt 0;color:#6B6570;">Suma de conceptos</td>
-                                <td style="padding:4pt 0;text-align:right;color:#4A4550;" t-out="o.kora_money(inv['lines_total'])"/>
+                                <td style="padding:3pt 0;color:#666666;">Suma de conceptos</td>
+                                <td style="padding:3pt 0;text-align:right;" t-out="o.kora_money(inv['lines_total'])"/>
                             </tr>
                             <tr>
-                                <td style="padding:4pt 0;color:#6B6570;">Descuento (<t t-out="o.kora_promotion_id.code"/>)</td>
-                                <td style="padding:4pt 0;text-align:right;color:#2F855A;">−<t t-out="o.kora_money(inv['discount'])"/></td>
+                                <td style="padding:3pt 0;color:#666666;">Descuento (<t t-out="o.kora_promotion_id.code"/>)</td>
+                                <td style="padding:3pt 0;text-align:right;color:#A66FC6;">−<t t-out="o.kora_money(inv['discount'])"/></td>
                             </tr>
                         </t>
                         <tr>
-                            <td style="padding:4pt 0;color:#6B6570;">Base imponible</td>
-                            <td style="padding:4pt 0;text-align:right;color:#4A4550;" t-out="o.kora_money(inv['base'])"/>
+                            <td style="padding:3pt 0;color:#666666;">Base imponible</td>
+                            <td style="padding:3pt 0;text-align:right;color:#111111;" t-out="o.kora_money(inv['base'])"/>
                         </tr>
                         <tr>
-                            <td style="padding:4pt 0;color:#6B6570;">IVA (<t t-out="inv['vat_rate']"/>%)</td>
-                            <td style="padding:4pt 0;text-align:right;color:#4A4550;" t-out="o.kora_money(inv['vat'])"/>
+                            <td style="padding:3pt 0;color:#666666;">IVA <t t-out="inv['vat_rate']"/>%</td>
+                            <td style="padding:3pt 0;text-align:right;color:#111111;" t-out="o.kora_money(inv['vat'])"/>
                         </tr>
                         <tr>
-                            <td style="padding:4pt 0 10pt;color:#6B6570;">Envío</td>
-                            <td style="padding:4pt 0 10pt;text-align:right;color:#2F855A;font-weight:bold;">Gratis</td>
+                            <td style="padding:3pt 0 9pt;color:#666666;">Envío</td>
+                            <td style="padding:3pt 0 9pt;text-align:right;color:#111111;">Gratis</td>
                         </tr>
                         <tr>
-                            <td style="padding:10pt 0 0;border-top:1.5pt solid #111111;font-size:11pt;font-weight:bold;color:#111111;">Total factura</td>
-                            <td style="padding:10pt 0 0;border-top:1.5pt solid #111111;text-align:right;font-size:17pt;font-weight:bold;color:#111111;" t-out="o.kora_money(inv['total'])"/>
+                            <td style="padding:9pt 0 0;border-top:0.75pt solid #111111;font-size:10.5pt;font-weight:bold;color:#111111;">Total factura</td>
+                            <td style="padding:7pt 0 0;border-top:0.75pt solid #111111;text-align:right;font-size:17pt;font-weight:bold;color:#A66FC6;" t-out="o.kora_money(inv['total'])"/>
                         </tr>
                     </table>
 
-                    <!-- Desglose de IVA -->
-                    <div style="font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696; color:#8A6FA3;margin:24pt 0 6pt;">Desglose del IVA</div>
-                    <table style="width:100%;border-collapse:collapse;page-break-inside:avoid;">
+                    <!-- Desglose del IVA -->
+                    <table style="width:100%;margin-top:24pt;page-break-inside:avoid;">
                         <tr>
-                            <th style="padding:0 0 6pt;border-bottom:0.75pt solid #D9D2DF;text-align:left;font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696;">Tipo</th>
-                            <th style="padding:0 0 6pt;border-bottom:0.75pt solid #D9D2DF;text-align:right;font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696;">Base imponible</th>
-                            <th style="padding:0 0 6pt;border-bottom:0.75pt solid #D9D2DF;text-align:right;font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696;">Cuota IVA</th>
-                            <th style="padding:0 0 6pt;border-bottom:0.75pt solid #D9D2DF;text-align:right;font-size:7pt;font-weight:bold;letter-spacing:1.5pt;text-transform:uppercase;color:#8E8696;">Total</th>
+                            <th style="padding:0 0 5pt;border-bottom:0.75pt solid #EADFF1;text-align:left;font-size:7pt;letter-spacing:2pt;text-transform:uppercase;color:#8A7D93;font-weight:normal;">Desglose del IVA</th>
+                            <th style="padding:0 0 5pt;border-bottom:0.75pt solid #EADFF1;text-align:right;font-size:7pt;letter-spacing:2pt;text-transform:uppercase;color:#8A7D93;font-weight:normal;">Base imponible</th>
+                            <th style="padding:0 0 5pt;border-bottom:0.75pt solid #EADFF1;text-align:right;font-size:7pt;letter-spacing:2pt;text-transform:uppercase;color:#8A7D93;font-weight:normal;">Cuota IVA</th>
+                            <th style="padding:0 0 5pt;border-bottom:0.75pt solid #EADFF1;text-align:right;font-size:7pt;letter-spacing:2pt;text-transform:uppercase;color:#8A7D93;font-weight:normal;">Total</th>
                         </tr>
                         <tr>
-                            <td style="padding:7pt 0;">IVA general <t t-out="inv['vat_rate']"/>%</td>
-                            <td style="padding:7pt 0;text-align:right;" t-out="o.kora_money(inv['base'])"/>
-                            <td style="padding:7pt 0;text-align:right;" t-out="o.kora_money(inv['vat'])"/>
-                            <td style="padding:7pt 0;text-align:right;color:#111111;font-weight:bold;" t-out="o.kora_money(inv['total'])"/>
+                            <td style="padding:6pt 0;">IVA general <t t-out="inv['vat_rate']"/>%</td>
+                            <td style="padding:6pt 0;text-align:right;" t-out="o.kora_money(inv['base'])"/>
+                            <td style="padding:6pt 0;text-align:right;" t-out="o.kora_money(inv['vat'])"/>
+                            <td style="padding:6pt 0;text-align:right;color:#111111;" t-out="o.kora_money(inv['total'])"/>
                         </tr>
                     </table>
 
-                    <!-- Agradecimiento y pie legal -->
-                    <table style="width:100%;margin-top:30pt;border-collapse:separate;border-spacing:0;background-color:#FAF7FC;border-left:3pt solid #CDB4DB;page-break-inside:avoid;">
-                        <tr>
-                            <td style="padding:12pt 16pt;">
-                                <div style="font-size:10.5pt;font-weight:bold;color:#111111;">Gracias por comprar en KORA</div>
-                                <div style="margin-top:2pt;color:#6B6570;">
-                                    Puedes seguir tu pedido en tu área de cliente. Si tienes cualquier duda, escríbenos a
-                                    <span style="color:#5B3F72;" t-out="issuer['email']"/>.
-                                </div>
-                            </td>
-                        </tr>
-                    </table>
-                    <div style="margin-top:20pt;padding-top:8pt;border-top:0.75pt solid #EAE4EF;text-align:center;font-size:7.5pt;line-height:1.6;color:#B3ACB9;">
+                    <!-- Agradecimiento -->
+                    <div style="text-align:center;margin-top:34pt;page-break-inside:avoid;">
+                        <div style="font-size:10.5pt;color:#111111;">Gracias por comprar en KORA</div>
+                        <div style="margin-top:3pt;font-size:8.5pt;color:#8A7D93;">
+                            Sigue tu pedido en tu área de cliente o escríbenos a <span style="color:#9C5FB5;" t-out="issuer['email']"/>
+                        </div>
+                    </div>
+
+                    <!-- Pie legal -->
+                    <div style="margin-top:28pt;padding-top:9pt;border-top:0.75pt solid #EFE7F4;text-align:center;font-size:7pt;line-height:1.7;color:#A39AAA;">
                         <div>
                             <t t-out="issuer['name']"/><t t-if="issuer['vat']">  ·  NIF <t t-out="issuer['vat']"/></t>
+                            <t t-if="issuer['address']">  ·  <t t-out="', '.join(issuer['address'])"/></t>
                             <t t-if="issuer['registry']">  ·  <t t-out="issuer['registry']"/></t>
                         </div>
                         <div>Factura <t t-out="inv['number']"/> del pedido <t t-out="o.name"/>  ·  Conserva este documento para tus registros</div>

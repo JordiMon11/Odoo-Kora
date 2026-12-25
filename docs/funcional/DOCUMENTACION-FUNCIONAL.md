@@ -266,9 +266,9 @@ Para que funcione hay que dar de alta la tienda en Google y en Facebook y poner 
 
 ## 8. Correos que envía la tienda
 
-Todos los correos comparten el mismo diseño: la marca KORA arriba, una tarjeta blanca con un icono que indica de qué trata el correo, el contenido, y un pie con el correo de ayuda y el enlace a la tienda. Se leen bien en el ordenador y en el móvil.
+Todos los correos comparten el mismo diseño, con los colores de la web: fondo lila muy claro, una tarjeta blanca con esquinas redondeadas y el **logo de la tienda** arriba, el contenido centrado, botones lila y un pie con el correo de ayuda y el enlace a la tienda. Se leen bien en el ordenador y en el móvil.
 
-- **Iconos en vez de emojis.** Los iconos son imágenes que viajan **dentro del propio correo**, así que se ven en Gmail, Outlook o el móvil sin pulsar "mostrar imágenes" y aunque Odoo no esté publicado en Internet.
+- **Logo e imágenes dentro del correo.** El logo y los puntos del progreso del pedido viajan **dentro del propio correo**, así que se ven en Gmail, Outlook o el móvil sin pulsar "mostrar imágenes" y aunque Odoo no esté publicado en Internet. No se usan emojis.
 - **Versión de texto.** Cada correo lleva también una versión en texto plano, para los programas de correo que no muestran HTML.
 - El remitente y el correo de ayuda se configuran en **Ajustes > Kora**. Los textos se pueden cambiar en Odoo: **Ajustes > Técnico > Plantillas de correo** (las que empiezan por "Kora:").
 - **Correos de prueba.** En **Ajustes > Kora > Correos de prueba**, el botón **Enviar correos de prueba** abre una ventana donde se escribe la dirección; al pulsar **Enviar** se mandan los 9 correos de la tienda con datos de ejemplo: código de verificación, restablecer contraseña, contraseña actualizada, pedido confirmado (con la factura en PDF), los cuatro estados del envío y la respuesta a un mensaje de contacto. El cliente, el pedido y los productos de ejemplo no se guardan. El aviso final dice por qué servidor han salido (si pone `mailpit`, están en http://localhost:8025 y no en Gmail).
@@ -277,7 +277,7 @@ Todos los correos comparten el mismo diseño: la marca KORA arriba, una tarjeta 
 
 ![Correo de cambio de estado del pedido](../img/correo-estado.png)
 
-**La factura en PDF** que se adjunta al correo de confirmación tiene el mismo estilo y todo lo que exige la ley para una factura en España (Real Decreto 1619/2012, artículo 6):
+**La factura en PDF** que se adjunta al correo de confirmación tiene el mismo estilo (logo centrado, datos de emisor y cliente en tarjetas lila, sin bordes en las tablas) y todo lo que exige la ley para una factura en España (Real Decreto 1619/2012, artículo 6):
 
 | Dato obligatorio | Dónde sale |
 |---|---|

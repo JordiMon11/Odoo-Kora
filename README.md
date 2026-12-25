@@ -55,7 +55,7 @@ El módulo `kora_api` sustituye al backend Spring Boot anterior con las mismas r
 | Seguridad | Gestor de bases de datos desactivado, contraseñas en `.env` fuera de Git |
 | API | Módulo `kora_api`: las rutas de Spring que usa la tienda, con JWT y el mismo JSON. La gestión (productos, pedidos, promociones, mensajes) se hace en Odoo |
 | Pagos | Módulo oficial de Stripe de Odoo: cada compra es un pedido de Odoo con su transacción, factura y cobro contable |
-| Correo | 6 correos con un diseño propio y común, iconos incrustados en el correo, factura PDF adjunta y número `KOR-000012`; Mailpit en desarrollo |
+| Correo | 6 correos con un diseño propio y común con el logo y los colores de la web, imágenes incrustadas en el correo, factura PDF adjunta y número `KOR-000012`; Mailpit en desarrollo |
 | Seguridad de acceso | Límite de intentos en login, 2FA y recuperar contraseña; código 2FA anulado tras 5 fallos |
 | Imágenes | Fotos de productos y de perfil guardadas y servidas por Odoo, sin servicios externos |
 | Login social | Google y Facebook, con el token comprobado por Odoo |

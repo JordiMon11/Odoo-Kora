@@ -1,5 +1,8 @@
+import base64
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from odoo.tools.misc import file_open
 
 ORDER_STATES = [
     ("PENDING", "Pendiente"),
@@ -9,8 +12,6 @@ ORDER_STATES = [
 ]
 
 # Correo de cambio de estado: icono (static/img/mail), asunto, título, texto y color de cada estado
-STATUS_ICONS = {"PENDING": "clock", "SHIPPED": "package", "IN_TRANSIT": "truck", "DELIVERED": "delivered"}
-STATUS_COLORS = {"PENDING": "#B7791F", "SHIPPED": "#2B6CB0", "IN_TRANSIT": "#6B46C1", "DELIVERED": "#2F855A"}
 STATUS_SUBJECTS = {
     "PENDING": "Tu pedido {name} se está preparando",
     "SHIPPED": "Tu pedido {name} ya ha salido",
@@ -347,6 +348,12 @@ class SaleOrder(models.Model):
             "paid": self.kora_payment_state == "paid",
         }
 
+    @api.model
+    def kora_invoice_logo(self):
+        """Logo de la tienda para la factura, incrustado en el PDF (no depende de que Odoo sea accesible)."""
+        with file_open("kora_api/static/img/kora-logo.png", "rb") as logo:
+            return "data:image/png;base64," + base64.b64encode(logo.read()).decode()
+
     def kora_company_info(self):
         """Datos fiscales de quien emite la factura (Ajustes > Compañías en Odoo)."""
         self.ensure_one()
@@ -371,8 +378,6 @@ class SaleOrder(models.Model):
         current = states.index(status)
         return {
             "label": dict(ORDER_STATES)[status],
-            "icon": STATUS_ICONS[status],
-            "color": STATUS_COLORS[status],
             "subject": STATUS_SUBJECTS[status].format(name=self.name),
             "title": STATUS_TITLES[status],
             "message": STATUS_MESSAGES[status],

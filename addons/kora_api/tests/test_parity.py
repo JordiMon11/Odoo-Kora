@@ -40,8 +40,8 @@ class TestParity(KoraApiCase):
         self.assertTrue(mail, "Debe enviarse el correo de confirmación con el asunto de Spring")
         self.assertIn("Gracias por tu compra, Ana", mail.body_html)
         self.assertIn("Calle 1", mail.body_html)
-        self.assertIn("Subtotal (sin IVA)", mail.body_html)
-        self.assertIn("82.64 €", mail.body_html)  # 100 / 1.21
+        self.assertIn("IVA incluido (17.36 €)", mail.body_html)  # 100 - 100 / 1.21
+        self.assertIn("/kora_api/static/img/mail/logo.png", mail.body_html)
         self.assertIn("koramailhelp@gmail.com", mail.body_html)
         self.assertEqual(mail.email_to, "ana@kora-tests.local")
         # En modo prueba Odoo adjunta el informe en HTML; en producción es KOR-000012_factura.pdf
@@ -60,9 +60,9 @@ class TestParity(KoraApiCase):
         # Lo que exige el RD 1619/2012: número y fecha, emisor con NIF y domicilio, cliente,
         # conceptos sin IVA, tipo, base imponible, cuota y total
         for text in ("Factura", f"KOR-{order['id']:06d}", "Fecha de expedición", "Emisor", "KORA Fashion Store",
-                     "NIF: B12345678", "Calle Mayor 1", "08001 Barcelona", "Cliente", "Ana", "Zapatilla Test",
-                     "Precios unitarios e importes sin IVA", "Base imponible", "41.32 €", "IVA (21%)", "8.68 €",
-                     "50.00 €", "Desglose del IVA", "Conserva este documento"):
+                     "NIF B12345678", "Calle Mayor 1", "08001 Barcelona", "Cliente", "Ana", "Zapatilla Test",
+                     "Precios unitarios e importes sin IVA", "Base imponible", "41.32 €", "IVA 21%", "8.68 €",
+                     "50.00 €", "Desglose del IVA", "Conserva este documento", "data:image/png;base64,"):
             self.assertIn(text, html)
         data = sale.kora_invoice_data()
         self.assertEqual(round(sum(line["amount"] for line in data["lines"]), 2), data["base"])
@@ -79,7 +79,7 @@ class TestParity(KoraApiCase):
         mail = self.env["mail.mail"].search([("subject", "=", f"Tu pedido {sale.name} ya ha salido — KORA")], limit=1)
         self.assertTrue(mail)
         self.assertIn("Progreso del pedido", mail.body_html)
-        self.assertIn("/kora_api/static/img/mail/package.png", mail.body_html, "Icono del estado, sin emojis")
+        self.assertIn("/kora_api/static/img/mail/logo.png", mail.body_html, "Logo de la tienda arriba")
         self.assertIn("step-current.png", mail.body_html)
 
     def test_two_factor_email_matches_spring(self):

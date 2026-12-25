@@ -2,6 +2,19 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí.
 
+## [4.9.0] - 2026-12-25
+
+### Cambiado
+
+- Nuevo diseño de los correos y de la factura PDF («tarjeta suave»), con el logo de la web y sus colores lila: fondo lila claro, tarjeta blanca con el logo arriba, contenido centrado, botones lila redondeados y pie dentro de la tarjeta.
+- La factura tiene el logo y los datos centrados, y emisor y cliente en tarjetas lila. Se quitan los bordes negros que Bootstrap 5 dibujaba en todas las celdas del PDF.
+- El correo de pedido confirmado se simplifica: artículos, envío, total con el IVA incluido y dirección; el desglose completo está en la factura adjunta.
+- Los puntos del progreso del pedido usan los lilas de la web.
+
+### Eliminado
+
+- Los iconos de cabecera de cada correo (escudo, llave, bolsa...): ahora todos llevan el logo de la tienda.
+
 ## [4.8.0] - 2026-12-23
 
 ### Añadido

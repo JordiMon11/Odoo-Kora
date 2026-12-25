@@ -62,20 +62,20 @@ class TestBackoffice(KoraApiCase):
         self.assertEqual(self.call("GET", "/users/me", user=self.customer).json()["role"], "ADMIN")
 
     def test_mail_icons_travel_inside_the_email(self):
-        """Los iconos de los correos van incrustados (CID): se ven aunque Odoo no sea público."""
-        body = ('<p>Hola</p><img src="http://localhost:8069/kora_api/static/img/mail/shield.png">'
-                '<img src="http://localhost:8069/kora_api/static/img/mail/shield.png">')
+        """El logo y las imágenes de los correos van incrustados (CID): se ven aunque Odoo no sea público."""
+        body = ('<p>Hola</p><img src="http://localhost:8069/kora_api/static/img/mail/logo.png">'
+                '<img src="http://localhost:8069/kora_api/static/img/mail/logo.png">')
         msg = self.env["ir.mail_server"]._build_email__(
             "kora@x.test", ["ana@x.test"], "Prueba", body, subtype="html")
         html = msg.get_body(("html",)).get_content()
-        self.assertIn('src="cid:kora-shield"', html)
+        self.assertIn('src="cid:kora-logo"', html)
         self.assertNotIn("static/img/mail", html)
         images = [part for part in msg.walk() if part.get_content_type() == "image/png"]
         self.assertEqual(len(images), 1, "Cada icono se adjunta una sola vez")
-        self.assertEqual(images[0]["Content-ID"], "<kora-shield>")
+        self.assertEqual(images[0]["Content-ID"], "<kora-logo>")
         plain = msg.get_body(("plain",)).get_content()
         self.assertIn("Hola", plain)
-        self.assertNotIn("shield", plain, "La versión de texto no lleva los iconos")
+        self.assertNotIn("logo", plain, "La versión de texto no lleva las imágenes")
 
     def test_invoice_prefix(self):
         """Las facturas se numeran FAC/2026/00001 (sin facturas publicadas todavía)."""
