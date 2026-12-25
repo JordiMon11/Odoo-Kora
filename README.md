@@ -177,6 +177,7 @@ Referencia completa: [docs/03-api-rest.md](docs/03-api-rest.md).
 | [12 - Migración de datos](docs/12-migracion-datos.md) | Pasar usuarios, productos, pedidos y contraseñas de Spring a Odoo |
 | [Documentación funcional](docs/funcional/DOCUMENTACION-FUNCIONAL.md) | **Todo el proyecto explicado desde cero**, para personas sin conocimientos técnicos |
 | [Document funcional](docs/funcional/DOCUMENT-FUNCIONAL.md) ([Word](docs/funcional/DOCUMENT-FUNCIONAL.docx)) | Document funcional del mòdul de Projecte (en català) |
+| [Documento funcional](docs/funcional/DOCUMENTO-FUNCIONAL.md) ([Word](docs/funcional/DOCUMENTO-FUNCIONAL.docx)) | Documento funcional del módulo de Proyecto (en castellano) |
 | [Guía de puesta en marcha](docs/funcional/GUIA-PUESTA-EN-MARCHA.md) | Pasos para conseguir las claves de Stripe, Google, Facebook y Gmail |
 | [Web](frontend/README.md) | Dónde está la web (repositorio Frontend_Kora) y cómo se arranca junto a Odoo |
 
