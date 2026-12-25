@@ -154,3 +154,27 @@ class IrMailServer(models.Model):
             html.add_related(content, "image", "png", cid=f"<kora-{name}>", filename=f"{name}.png",
                              disposition="inline")
         return msg
+
+
+class KoraTestMailWizard(models.TransientModel):
+    """Ventana de Ajustes > Kora para mandar todos los correos de la tienda a una dirección."""
+
+    _name = "kora.test.mail.wizard"
+    _description = "Enviar correos de prueba"
+
+    email = fields.Char("Enviar a", required=True, default=lambda self: self.env.user.email)
+
+    def action_send(self):
+        self.ensure_one()
+        result = self.env["kora.mail.layout"].kora_send_test_mails(self.email)
+        if result["errors"]:
+            params = {"type": "danger", "sticky": True, "message": "No se han podido enviar %s correos por %s: %s" % (
+                len(result["errors"]), result["server"], result["errors"][0])}
+        else:
+            message = "Enviados %s correos de prueba a %s a través de %s." % (result["sent"], self.email, result["server"])
+            if result["server"].startswith("mailpit"):
+                message += (" Es el buzón de pruebas: los correos están en http://localhost:8025."
+                            " Para que lleguen a Gmail, pon SMTP_HOST=smtp.gmail.com en el .env.")
+            params = {"type": "success", "sticky": True, "message": message}
+        params["next"] = {"type": "ir.actions.act_window_close"}
+        return {"type": "ir.actions.client", "tag": "display_notification", "params": params}

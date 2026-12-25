@@ -113,8 +113,9 @@ class TestBackoffice(KoraApiCase):
         with patch.object(server, "_disable_send", lambda _self: False), \
                 patch.object(server, "_connect__", lambda *a, **k: MagicMock()), \
                 patch.object(server, "send_email", capture):
-            settings = self.env["res.config.settings"].create({"kora_test_email": "revisa@demo.test"})
-            action = settings.action_kora_send_test_mails()
+            opened = self.env["res.config.settings"].create({}).action_kora_send_test_mails()
+            wizard = self.env[opened["res_model"]].create({"email": "revisa@demo.test"})
+            action = wizard.action_send()
         self.assertEqual(action["params"]["type"], "success", action)
         self.assertEqual(len(sent), 9)
         self.assertEqual({m["To"] for m in sent}, {"revisa@demo.test"})
